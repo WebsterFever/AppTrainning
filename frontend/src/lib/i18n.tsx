@@ -416,9 +416,9 @@ const dict = {
     ht: 'Konkou mwa sa a fini.',
   },
   waitingForAdminReset: {
-    en: 'Waiting for the admin to start a new contest.',
-    fr: "En attente que l'administrateur relance un nouveau concours.",
-    ht: 'N ap tann administratè a kòmanse yon nouvo konkou.',
+    en: 'The contest will restart on December 3. Get ready!',
+    fr: "Le concours reprendra le 3 décembre. Préparez-vous !",
+    ht: 'Konkou a ap rekòmanse 3 desanm. Mete w prè!',
   },
   noQuestionYetCheckBack: {
     en: (v: Vars) => `No question posted yet today — check back in ${v.countdown}.`,
