@@ -31,7 +31,7 @@ export class ParticipantAuthService {
 
   async login(email: string, password: string) {
     const c = await this.find(email);
-    if (c && !c.passwordHash) return { requiresPassword: true };
+    if (c && !c.passwordHash) throw new UnauthorizedException('Please register first.');
     if (!c?.passwordHash || !await verifyParticipantPassword(password, c.passwordHash)) {
       throw new UnauthorizedException('Invalid email or password.');
     }
@@ -54,9 +54,15 @@ export class ParticipantAuthService {
 
   async register(input: { name: string; email: string; phone: string; imageUrl: string; password: string; confirmPassword: string }) {
     const email = input.email.trim().toLowerCase();
-    if (await this.find(email)) throw new ConflictException('Email already registered. Please log in.');
+    const legacy = await this.find(email);
+    if (legacy?.passwordHash) throw new ConflictException('Email already registered. Please log in.');
     const passwordHash = await hashParticipantPassword(input.password, input.confirmPassword);
     const session = createParticipantToken();
+    if (legacy) {
+      const result = await this.repo.update({ id: legacy.id, passwordHash: IsNull() }, { name: input.name.trim(), phone: input.phone.trim(), imageUrl: input.imageUrl, passwordHash, sessionDigest: session.digest, sessionExpiresAt: session.expiresAt });
+      if (!result.affected) throw new ConflictException('Email already registered. Please log in.');
+      return { participant: this.profile(await this.repo.findOneByOrFail({ id: legacy.id })), token: session.token };
+    }
     const c = this.repo.create({ name: input.name.trim(), email, phone: input.phone.trim(),
       imageUrl: input.imageUrl, passwordHash, sessionDigest: session.digest, sessionExpiresAt: session.expiresAt });
     try { await this.repo.save(c); } catch (error) {
