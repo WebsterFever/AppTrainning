@@ -285,56 +285,6 @@ export default function WinnerOfMonth() {
               <p className="text-xs text-ink/50">
                 {t('noQuestionYetCheckBack', { countdown: countdownText })}
               </p>
-              {identity && (
-                <button
-                  onClick={clearIdentity}
-                  className="mt-2 text-[11px] text-ink/40 hover:text-ink"
-                >
-                  {t('notYouSwitchAccount')}
-                </button>
-              )}
-              {!identity && (
-                <div className="mt-3">
-                  {!showJoinForm ? (
-                    <button
-                      onClick={() => setShowJoinForm(true)}
-                      className="btn-outline w-full text-xs"
-                    >
-                      {t('joinNowToBeReady')}
-                    </button>
-                  ) : (
-                    <form onSubmit={joinOnly} className="space-y-2">
-                      <input
-                        required
-                        placeholder={t('yourName')}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="input text-sm"
-                      />
-                      <input
-                        required
-                        type="email"
-                        placeholder={t('yourEmail')}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="input text-sm"
-                      />
-                      <input
-                        required
-                        placeholder={t('phoneNumberPlaceholder')}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="input text-sm"
-                      />
-                      {photoPicker}
-                      {joinError && <p className="text-coral text-xs">{joinError}</p>}
-                      <button disabled={joining} className="btn-primary w-full text-sm">
-                        {joining ? t('joining') : t('joinNow')}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              )}
             </>
           ) : (
             <>
@@ -429,6 +379,60 @@ export default function WinnerOfMonth() {
                     {joining ? t('submitting') : t('joinSubmitAnswer')}
                   </button>
                 </form>
+              )}
+            </>
+          )}
+          {(periodEnded || !question || question.answered) && (
+            <>
+              {identity && (
+                <button
+                  onClick={clearIdentity}
+                  className="mt-2 text-[11px] text-ink/40 hover:text-ink"
+                >
+                  {t('notYouSwitchAccount')}
+                </button>
+              )}
+              {!identity && (
+                <div className="mt-3">
+                  {!showJoinForm ? (
+                    <button
+                      onClick={() => setShowJoinForm(true)}
+                      className="btn-outline w-full text-xs"
+                    >
+                      {t('joinNowToBeReady')}
+                    </button>
+                  ) : (
+                    <form onSubmit={joinOnly} className="space-y-2">
+                      <input
+                        required
+                        placeholder={t('yourName')}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="input text-sm"
+                      />
+                      <input
+                        required
+                        type="email"
+                        placeholder={t('yourEmail')}
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="input text-sm"
+                      />
+                      <input
+                        required
+                        placeholder={t('phoneNumberPlaceholder')}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        className="input text-sm"
+                      />
+                      {photoPicker}
+                      {joinError && <p className="text-coral text-xs">{joinError}</p>}
+                      <button disabled={joining} className="btn-primary w-full text-sm">
+                        {joining ? t('joining') : t('joinNow')}
+                      </button>
+                    </form>
+                  )}
+                </div>
               )}
             </>
           )}
