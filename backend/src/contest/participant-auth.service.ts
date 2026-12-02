@@ -52,6 +52,52 @@ export class ParticipantAuthService {
     return c;
   }
 
+  async register(input: { name: string; email: string; phone: string; imageUrl: string; password: string; confirmPassword: string }) {
+    const email = input.email.trim().toLowerCase();
+    if (await this.find(email)) throw new ConflictException('Email already registered. Please log in.');
+    const passwordHash = await hashParticipantPassword(input.password, input.confirmPassword);
+    const session = createParticipantToken();
+    const c = this.repo.create({ name: input.name.trim(), email, phone: input.phone.trim(),
+      imageUrl: input.imageUrl, passwordHash, sessionDigest: session.digest, sessionExpiresAt: session.expiresAt });
+    try { await this.repo.save(c); } catch (error) {
+      if ((error as { code?: string }).code === '23505') throw new ConflictException('Email already registered.');
+      throw error;
+    }
+    return { participant: this.profile(c), token: session.token };
+  }
+
+  async updateProfile(header: string | undefined, input: { name: string; email: string; phone: string; imageUrl: string; currentPassword: string; password?: string; confirmPassword?: string }) {
+    const c = await this.authenticate(header);
+    const existing = await this.find(c.email);
+    if (!existing?.passwordHash || !await verifyParticipantPassword(input.currentPassword, existing.passwordHash)) {
+      throw new UnauthorizedException('Incorrect current password.');
+    }
+    const email = input.email.trim().toLowerCase();
+    const duplicate = await this.find(email);
+    if (duplicate && duplicate.id !== c.id) throw new ConflictException('Email already registered.');
+    const changes: Partial<Contestant> = { name: input.name.trim(), email, phone: input.phone.trim(), imageUrl: input.imageUrl };
+    if (input.password !== undefined) {
+      changes.passwordHash = await hashParticipantPassword(input.password, input.confirmPassword ?? '');
+      changes.sessionDigest = null;
+      changes.sessionExpiresAt = null;
+    }
+    try {
+      const result = await this.repo.update({ id: c.id, sessionDigest: digestParticipantToken(header!.slice(7)), passwordHash: existing.passwordHash }, changes);
+      if (!result.affected) throw new UnauthorizedException('Session changed. Please log in.');
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505') throw new ConflictException('Email already registered.');
+      throw error;
+    }
+    return { participant: this.profile(Object.assign(c, changes)), requiresLogin: input.password !== undefined };
+  }
+
+  async resetPassword(id: string, password: string, confirmation: string) {
+    const passwordHash = await hashParticipantPassword(password, confirmation);
+    const result = await this.repo.update({ id }, { passwordHash, sessionDigest: null, sessionExpiresAt: null });
+    if (!result.affected) throw new ConflictException('Participant not found.');
+    return { success: true };
+  }
+
   async me(header?: string) {
     return this.profile(await this.authenticate(header));
   }
