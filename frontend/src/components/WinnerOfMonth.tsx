@@ -8,7 +8,6 @@ const ATTEMPTED_KEY = 'classboard_contest_attempted_question';
 export default function WinnerOfMonth() {
   const { language, t } = useLanguage();
   const locale = localeFor(language);
-  const [goal, setGoal] = useState(300);
   const [periodEnded, setPeriodEnded] = useState(false);
   const [monthWinner, setMonthWinner] = useState<
     { name: string; imageUrl: string; points: number } | undefined
@@ -40,7 +39,6 @@ export default function WinnerOfMonth() {
     api
       .getLeaderboard()
       .then((data) => {
-        setGoal(data.goal);
         setPeriodEnded(data.periodEnded);
         setMonthWinner(data.monthWinner);
         setContestants(data.contestants);
@@ -76,6 +74,7 @@ export default function WinnerOfMonth() {
     };
   }, [language]);
 
+  const leaderPoints = contestants.reduce((max, c) => Math.max(max, c.points), 0);
   const nextQuestionTime = getNextQuestionTime(now);
   const countdownText = formatCountdown(nextQuestionTime, now, t('anyMomentNow'));
 
@@ -411,7 +410,8 @@ export default function WinnerOfMonth() {
         ) : (
           <div className="space-y-2">
             {contestants.map((c, i) => {
-              const pct = Math.min(100, Math.round((c.points / goal) * 100));
+              const pct = leaderPoints > 0 ? Math.min(100, (c.points / leaderPoints) * 100) : 0;
+              const isLeader = leaderPoints > 0 && c.points === leaderPoints;
               const isExpanded = expandedId === c.id;
               return (
                 <button
@@ -430,7 +430,7 @@ export default function WinnerOfMonth() {
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm text-ink truncate">{c.name}</span>
+                        <span className="text-sm text-ink truncate">{c.name}{isLeader ? ' 👑' : ''}</span>
                         <span className="text-xs font-mono text-ink/50 flex-shrink-0">
                           {t('pts', { points: c.points })}
                         </span>
@@ -443,9 +443,9 @@ export default function WinnerOfMonth() {
                       </div>
                     </div>
                   </div>
+                  <p className="ml-12 mt-1 text-[11px] text-ink/60">{leaderPoints === 0 ? t('rankingNoPoints') : isLeader ? t(periodEnded ? 'rankingTopScore' : 'rankingLeader') : t('rankingBehind', { points: leaderPoints - c.points })}</p>
                   {isExpanded && (
                     <div className="mt-1.5 ml-6 pl-2 border-l-2 border-line text-xs text-ink/50 space-y-0.5">
-                      <p>{t('pointsToGoal', { points: c.points, goal, pct })}</p>
                       <p>{t('rankHash', { rank: i + 1 })}</p>
                       <p>
                         {t('joinedOn', {
