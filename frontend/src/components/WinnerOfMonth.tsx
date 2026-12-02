@@ -38,6 +38,15 @@ export default function WinnerOfMonth() {
   const refreshHistory = () => api.getContestHistory().then(setHistory).catch(() => {});
   const latestWinner = [...history].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.createdAt.localeCompare(a.createdAt))[0];
   const celebratedWinner = periodEnded && monthWinner ? monthWinner : latestWinner ? { name: latestWinner.contestantName, imageUrl: latestWinner.contestantImageUrl, points: latestWinner.points } : undefined;
+  const winnerPeriod = periodEnded && monthWinner
+    ? history.find(h => h.contestantName === monthWinner.name && h.points === monthWinner.points && h.id.startsWith('closed-'))?.periodMonth ?? latestWinner?.periodMonth
+    : latestWinner?.periodMonth;
+  const winnerDate = winnerPeriod ? new Date(winnerPeriod + '-01T12:00:00Z') : null;
+  const winnerMonthLabel = winnerDate && !Number.isNaN(winnerDate.getTime())
+    ? language === 'ht'
+      ? ['Janvye','Fevriye','Mas','Avril','Me','Jen','Jiyè','Out','Septanm','Oktòb','Novanm','Desanm'][winnerDate.getUTCMonth()] + ' ' + winnerDate.getUTCFullYear()
+      : winnerDate.toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    : '';
   const loadLeaderboard = () =>
     api
       .getLeaderboard()
@@ -253,9 +262,10 @@ export default function WinnerOfMonth() {
                   <p aria-hidden="true" className="winner-trophy text-4xl">✨ 🏆 ✨</p>
                   {celebratedWinner.imageUrl && <img src={celebratedWinner.imageUrl} alt="" className="mx-auto mt-3 h-20 w-20 rounded-full border-4 border-amber object-cover shadow-[0_0_24px_rgba(245,185,66,0.45)]" />}
                   <p className="mt-3 text-xs font-bold uppercase tracking-widest text-amber">{language === 'ht' ? 'Felisitasyon!' : language === 'fr' ? 'Félicitations !' : 'Congratulations!'}</p>
+                  {winnerMonthLabel && <p className="mt-2 text-sm font-semibold text-amber">{language === 'ht' ? 'Gayan ' + winnerMonthLabel : language === 'fr' ? 'Gagnant — ' + winnerMonthLabel : 'Winner — ' + winnerMonthLabel}</p>}
                   <p className="mt-2 text-base text-ink">
                     <span aria-hidden="true">🔥 </span><strong className="text-xl">{celebratedWinner.name}</strong>
-                    {periodEnded && monthWinner ? t('monthWinnerSuffix', { points: celebratedWinner.points }) : ` · ${t('pts', { points: celebratedWinner.points })} · ${latestWinner?.periodMonth ?? ''}`}<span aria-hidden="true"> 🎉</span>
+                    {periodEnded && monthWinner ? t('monthWinnerSuffix', { points: celebratedWinner.points }) : ` · ${t('pts', { points: celebratedWinner.points })}`}<span aria-hidden="true"> 🎉</span>
                   </p>
                   <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">$100</span>
                 </>
