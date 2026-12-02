@@ -72,7 +72,7 @@ export class ContestController {
   @Post('answer')
   async answer(@Body() dto: SubmitAnswerDto, @Headers('authorization') header?: string) {
     const participant = await this.auth.authenticate(header);
-    return this.contestService.submitAnswer({ ...dto, email: participant.email });
+    return this.contestService.submitAnswer(dto, participant.id);
   }
 
   @Get('history')
