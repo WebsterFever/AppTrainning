@@ -378,6 +378,7 @@ export default function AdminContest() {
         </div>}
       </div>
 
+      {passwordNotice && <p role="status" className="text-sm text-ink">{passwordNotice}</p>}
       {passwordTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
         <form role="dialog" aria-modal="true" aria-label="Reset participant password" onSubmit={resetParticipantPassword} className="bg-surface border border-line rounded-xl p-5 w-full max-w-sm space-y-3">
           <h3 className="font-display text-lg text-ink">Reset password for {passwordTarget.name}</h3>
