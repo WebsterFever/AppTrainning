@@ -117,9 +117,6 @@ export class ContestService {
   }
 
   async subscribe(dto: SubscribeContestantDto): Promise<Contestant> {
-    const settings = await this.getSettings();
-    if (this.isPeriodEnded(settings)) throw new ForbiddenException(CLOSED_MESSAGE);
-
     const email = dto.email.toLowerCase();
     const existing = await this.contestantsRepo.findOne({ where: { email } });
     if (existing) return existing;
@@ -148,11 +145,13 @@ export class ContestService {
       }
     }
 
+    const attempts = await this.attemptsRepo.find({ select: { contestantId: true } });
+    const activeIds = new Set(attempts.map(a => a.contestantId));
     return {
       goal: daysInPeriod(settings.currentPeriodMonth) * FIRST_CORRECT_POINTS,
       periodEnded,
       monthWinner,
-      contestants,
+      contestants: contestants.filter(c => activeIds.has(c.id)),
     };
   }
 
@@ -362,7 +361,7 @@ export class ContestService {
   }
 
   // Admin only: archives the current leader as the winner of the period
-  // that's ending, then wipes every contestant, question, and attempt so a
+  // that's ending, then resets scores and clears questions and attempts so a
   // fresh contest can start. Past monthly winners are kept as history.
   async resetContest(): Promise<void> {
     const settings = await this.getSettings();
@@ -381,7 +380,7 @@ export class ContestService {
 
     await this.attemptsRepo.createQueryBuilder().delete().execute();
     await this.questionsRepo.createQueryBuilder().delete().execute();
-    await this.contestantsRepo.createQueryBuilder().delete().execute();
+    await this.contestantsRepo.createQueryBuilder().update().set({ points: 0 }).execute();
 
     settings.currentPeriodMonth = currentPeriodMonth();
     await this.settingsRepo.save(settings);
