@@ -465,6 +465,14 @@ const dict = {
     fr: (v: Vars) => `${v.points} / ${v.goal} points (${v.pct} % de l'objectif)`,
     ht: (v: Vars) => `${v.points} / ${v.goal} pwen (${v.pct}% nan objektif la)`,
   },
+  rankingLeader: { en: 'Current leader', fr: 'En tête du classement', ht: 'Lidè klasman an' },
+  rankingTopScore: { en: 'Highest final score', fr: 'Meilleur score final', ht: 'Pi gwo nòt final la' },
+  rankingNoPoints: { en: 'No points yet', fr: 'Aucun point pour le moment', ht: 'Poko gen pwen' },
+  rankingBehind: {
+    en: (v: Vars) => `${v.points} points behind the leader`,
+    fr: (v: Vars) => `${v.points} points derrière le leader`,
+    ht: (v: Vars) => `${v.points} pwen dèyè lidè a`,
+  },
   rankHash: {
     en: (v: Vars) => `Rank #${v.rank}`,
     fr: (v: Vars) => `Rang n°${v.rank}`,
