@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { api, ContestantEntry, contestIdentity, CurrentQuestion, MonthlyWinnerEntry } from '../lib/api';
+import { api, ContestantEntry, participantToken, type ParticipantProfile, CurrentQuestion, MonthlyWinnerEntry } from '../lib/api';
 import { getNextQuestionTime } from '../lib/contestSchedule';
 import { useLanguage, localeFor } from '../lib/i18n';
+
+import ParticipantAccount from './ParticipantAccount';
 
 const ATTEMPTED_KEY = 'classboard_contest_attempted_question';
 
@@ -14,22 +16,13 @@ export default function WinnerOfMonth() {
   >(undefined);
   const [contestants, setContestants] = useState<ContestantEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [identity, setIdentity] = useState(() => contestIdentity.get());
+  const [identity, setIdentity] = useState<ParticipantProfile | null>(null);
   const [question, setQuestion] = useState<CurrentQuestion | null>(null);
   const [alreadyAttempted, setAlreadyAttempted] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [answer, setAnswer] = useState('');
   const [answerResult, setAnswerResult] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  const [showJoinForm, setShowJoinForm] = useState(false);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState('');
-  const [joinError, setJoinError] = useState('');
-  const [joining, setJoining] = useState(false);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -60,6 +53,7 @@ export default function WinnerOfMonth() {
   useEffect(() => {
     loadLeaderboard();
     refreshHistory();
+    if (participantToken.get()) api.getContestProfile().then(setIdentity).catch(() => participantToken.clear());
   }, []);
 
   // Re-fetch the question whenever the site language changes so it always
@@ -70,8 +64,8 @@ export default function WinnerOfMonth() {
   }, [language]);
 
   useEffect(() => {
-    setAlreadyAttempted(!!question && localStorage.getItem(ATTEMPTED_KEY) === question.id);
-  }, [question]);
+    setAlreadyAttempted(!!question && localStorage.getItem(ATTEMPTED_KEY + ':' + identity?.id) === question.id);
+  }, [question, identity?.id]);
 
   // Tick the countdown every second, and periodically re-check for a newly
   // posted question so the widget updates without a manual page reload.
@@ -109,13 +103,8 @@ export default function WinnerOfMonth() {
     </div>
   );
 
-  const pickPhoto = (file: File | null) => {
-    setPhotoFile(file);
-    setPhotoPreview(file ? URL.createObjectURL(file) : '');
-  };
-
   const markAttempted = () => {
-    if (question) localStorage.setItem(ATTEMPTED_KEY, question.id);
+    if (question) localStorage.setItem(ATTEMPTED_KEY + ':' + identity?.id, question.id);
     setAlreadyAttempted(true);
   };
 
@@ -128,11 +117,17 @@ export default function WinnerOfMonth() {
   // Clears a stale saved identity, e.g. after an admin contest reset wiped
   // this contestant from the database but their browser still remembers them.
   const clearIdentity = () => {
-    contestIdentity.clear();
-    localStorage.removeItem(ATTEMPTED_KEY);
+    participantToken.clear();
     setIdentity(null);
     setAnswerResult(null);
     setAlreadyAttempted(false);
+  };
+
+  const changeIdentity = (profile: ParticipantProfile | null) => {
+    setIdentity(profile);
+    setAnswerResult(null);
+    setAnswer('');
+    loadLeaderboard();
   };
 
   // Answering when we already know who the visitor is.
@@ -148,7 +143,7 @@ export default function WinnerOfMonth() {
       loadLeaderboard();
     } catch (err) {
       const message = err instanceof Error ? err.message : t('couldNotSubmitAnswer');
-      if (message.includes('Subscribe to the contest')) {
+      if (message.includes('Subscribe to the contest') || message.includes('Session expired') || message.includes('Please log in')) {
         // Our saved identity no longer exists server-side (e.g. contest was
         // reset) — drop it so the join form reappears instead of a dead end.
         clearIdentity();
@@ -160,88 +155,12 @@ export default function WinnerOfMonth() {
     }
   };
 
-  // First-time visitor: join and answer in one step.
-  const joinAndAnswer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setJoinError('');
-    if (!photoFile) {
-      setJoinError(t('addPhotoToJoin'));
-      return;
-    }
-    setJoining(true);
-    try {
-      const { url: imageUrl } = await api.uploadContestPhoto(photoFile);
-      await api.subscribeContest(name, email, phone, imageUrl);
-      const newIdentity = { name, email, phone, imageUrl };
-      contestIdentity.set(newIdentity);
-      setIdentity(newIdentity);
-      loadLeaderboard();
-
-      if (question) {
-        const res = await api.submitContestAnswer(email, answer);
-        markAttempted();
-        setAnswerResult(describeResult(res));
-        loadLeaderboard();
-      }
-    } catch (err) {
-      setJoinError(err instanceof Error ? err.message : t('couldNotJoinContest'));
-    } finally {
-      setJoining(false);
-    }
-  };
-
-  // Pre-register with no question live yet (no answer to submit).
-  const joinOnly = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setJoinError('');
-    if (!photoFile) {
-      setJoinError(t('addPhotoToJoin'));
-      return;
-    }
-    setJoining(true);
-    try {
-      const { url: imageUrl } = await api.uploadContestPhoto(photoFile);
-      await api.subscribeContest(name, email, phone, imageUrl);
-      const newIdentity = { name, email, phone, imageUrl };
-      contestIdentity.set(newIdentity);
-      setIdentity(newIdentity);
-      setShowJoinForm(false);
-      loadLeaderboard();
-    } catch (err) {
-      setJoinError(err instanceof Error ? err.message : t('couldNotJoinContest'));
-    } finally {
-      setJoining(false);
-    }
-  };
-
   const toggleHistory = () => {
     if (!showHistory && history.length === 0) {
       api.getContestHistory().then(setHistory);
     }
     setShowHistory((v) => !v);
   };
-
-  const photoPicker = (
-    <div className="flex items-center gap-2">
-      {photoPreview && (
-        <img
-          src={photoPreview}
-          alt=""
-          className="w-9 h-9 rounded-full object-cover border border-line flex-shrink-0"
-        />
-      )}
-      <label className="input text-sm flex-1 cursor-pointer flex items-center text-ink/50">
-        {photoFile ? photoFile.name : t('choosePhoto')}
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)}
-          className="hidden"
-        />
-      </label>
-    </div>
-  );
 
   return (
     <div className="bg-surface border border-line rounded-xl p-5 shadow-sm">
@@ -321,108 +240,12 @@ export default function WinnerOfMonth() {
                   <button disabled={submitting} className="btn-primary w-full text-sm">
                     {submitting ? t('submitting') : t('submitAnswer')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={clearIdentity}
-                    className="w-full text-center text-[11px] text-ink/40 hover:text-ink"
-                  >
-                    {t('notYouSwitchAccount')}
-                  </button>
+
                 </form>
-              ) : (
-                <form onSubmit={joinAndAnswer} className="mt-2 space-y-2">
-                  <input
-                    required
-                    placeholder={t('yourAnswerPlaceholder')}
-                    value={answer}
-                    onChange={(e) => setAnswer(e.target.value)}
-                    className="input text-sm"
-                  />
-                  <input
-                    required
-                    placeholder={t('yourName')}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="input text-sm"
-                  />
-                  <input
-                    required
-                    type="email"
-                    placeholder={t('yourEmail')}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="input text-sm"
-                  />
-                  <input
-                    required
-                    placeholder={t('phoneNumberPlaceholder')}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="input text-sm"
-                  />
-                  {photoPicker}
-                  {joinError && <p className="text-coral text-xs">{joinError}</p>}
-                  <button disabled={joining} className="btn-primary w-full text-sm">
-                    {joining ? t('submitting') : t('joinSubmitAnswer')}
-                  </button>
-                </form>
-              )}
+              ) : null}
             </>
           )}
-          {(periodEnded || !question || question.answered) && (
-            <>
-              {identity && (
-                <button
-                  onClick={clearIdentity}
-                  className="mt-2 text-[11px] text-ink/40 hover:text-ink"
-                >
-                  {t('notYouSwitchAccount')}
-                </button>
-              )}
-              {!identity && (
-                <div className="mt-3">
-                  {!showJoinForm ? (
-                    <button
-                      onClick={() => setShowJoinForm(true)}
-                      className="w-full rounded-lg bg-amber px-4 py-4 text-sm font-bold text-midnight shadow-lg ring-2 ring-amber/50 ring-offset-2 ring-offset-surface motion-safe:animate-pulse hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber"
-                    >
-                      <span aria-hidden="true">🚀 </span>{t('joinNowToBeReady')}
-                    </button>
-                  ) : (
-                    <form onSubmit={joinOnly} className="space-y-2">
-                      <input
-                        required
-                        placeholder={t('yourName')}
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="input text-sm"
-                      />
-                      <input
-                        required
-                        type="email"
-                        placeholder={t('yourEmail')}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="input text-sm"
-                      />
-                      <input
-                        required
-                        placeholder={t('phoneNumberPlaceholder')}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="input text-sm"
-                      />
-                      {photoPicker}
-                      {joinError && <p className="text-coral text-xs">{joinError}</p>}
-                      <button disabled={joining} className="btn-primary w-full text-sm">
-                        {joining ? t('joining') : t('joinNow')}
-                      </button>
-                    </form>
-                  )}
-                </div>
-              )}
-            </>
-          )}
+          <ParticipantAccount profile={identity} onChange={changeIdentity} />
         </div>
       </div>
 
