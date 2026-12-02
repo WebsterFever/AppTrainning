@@ -245,7 +245,27 @@ export class ContestService {
   }
 
   async getHistory(): Promise<MonthlyWinner[]> {
-    return this.monthlyWinnersRepo.find({ order: { createdAt: 'DESC' } });
+    const history = await this.monthlyWinnersRepo.find({ order: { createdAt: 'DESC' } });
+    const settings = await this.getSettings();
+    if (!this.isPeriodEnded(settings)) return history;
+
+    const [leader] = await this.contestantsRepo.find({
+      order: { points: 'DESC', createdAt: 'ASC' }, take: 1,
+    });
+    if (!leader || leader.points <= 0) return history;
+    if (history.some((winner) => winner.periodMonth === settings.currentPeriodMonth &&
+      winner.contestantName === leader.name && winner.points === leader.points)) return history;
+
+    // Include the completed contest before reset, without mutating history.
+    // resetContest archives the same result permanently when the next contest starts.
+    return [this.monthlyWinnersRepo.create({
+      id: 'closed-' + settings.currentPeriodMonth,
+      periodMonth: settings.currentPeriodMonth,
+      contestantName: leader.name,
+      contestantImageUrl: leader.imageUrl,
+      points: leader.points,
+      createdAt: new Date(),
+    }), ...history];
   }
 
   private async getLatestQuestion(): Promise<DailyQuestion | null> {
@@ -347,7 +367,7 @@ export class ContestService {
   async resetContest(): Promise<void> {
     const settings = await this.getSettings();
 
-    const [leader] = await this.contestantsRepo.find({ order: { points: 'DESC' }, take: 1 });
+    const [leader] = await this.contestantsRepo.find({ order: { points: 'DESC', createdAt: 'ASC' }, take: 1 });
     if (leader && leader.points > 0) {
       await this.monthlyWinnersRepo.save(
         this.monthlyWinnersRepo.create({
