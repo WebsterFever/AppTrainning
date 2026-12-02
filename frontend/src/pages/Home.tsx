@@ -105,6 +105,42 @@ const WinnerCard: React.FC<{ winner: MonthlyWinnerEntry }> = ({ winner }) => {
   );
 };
 
+const SchoolShowcase: React.FC = () => {
+  const { language } = useLanguage();
+  const copy = {
+    ht: { title: 'Aprann jodi a. Kreye avni w demen.', body: 'Devlope konpetans ou nan teknoloji ak zouti dijital pou prepare avni w.', cta: 'Dekouvri fòmasyon nou yo', areas: 'Domèn pou w eksplore', cards: [['Entèlijans atifisyèl', 'ChatGPT, zouti AI ak automatisation'], ['Pwogramasyon', 'Devlopman entènèt ak lojisyèl'], ['Teknoloji dijital', 'Konpetans dijital ak pwodiktivite']], features: ['Klas an dirèk', 'Aprantisaj pratik', 'Kominote elèv'] },
+    fr: { title: 'Apprenez aujourd’hui. Construisez votre avenir.', body: 'Développez vos compétences en technologie et avec les outils numériques pour préparer votre avenir.', cta: 'Découvrez nos formations', areas: 'Domaines à explorer', cards: [['Intelligence artificielle', 'ChatGPT, outils IA et automatisation'], ['Programmation', 'Développement web et logiciel'], ['Technologies numériques', 'Compétences numériques et productivité']], features: ['Cours en direct', 'Apprentissage pratique', 'Communauté étudiante'] },
+    en: { title: 'Learn today. Build your future.', body: 'Develop technology and digital skills to prepare for your future.', cta: 'Explore our classes', areas: 'Areas to explore', cards: [['Artificial intelligence', 'ChatGPT, AI tools and automation'], ['Programming', 'Web and software development'], ['Digital technology', 'Digital skills and productivity']], features: ['Live classes', 'Hands-on learning', 'Student community'] },
+  }[language];
+  const icons = ['✦', '</>', '▦'];
+  return (
+    <section className="mt-8 hidden lg:block" aria-label="Webster Technology School">
+      <div className="relative isolate overflow-hidden rounded-2xl border border-amber/30 bg-slate-950 px-6 py-7 text-white shadow-lg">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-indigo-900/70 via-slate-950 to-slate-900" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 -z-10 h-64 w-64 rounded-full bg-amber/20 blur-3xl motion-safe:animate-pulse" />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-10" style={{backgroundImage:'radial-gradient(circle, #ffffff 1px, transparent 1px)',backgroundSize:'24px 24px'}} />
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber">Webster Technology School</p>
+        <h3 className="mt-3 max-w-xl font-display text-3xl leading-tight xl:text-4xl">{copy.title}</h3>
+        <p className="mt-3 max-w-lg text-sm leading-6 text-slate-300">{copy.body}</p>
+        <a href="#upcoming-classes" className="mt-5 inline-flex items-center gap-3 rounded-lg bg-amber px-5 py-3 text-sm font-bold text-midnight transition hover:-translate-y-0.5 hover:brightness-110">{copy.cta}<span aria-hidden="true">→</span></a>
+      </div>
+      <h4 className="mb-3 mt-6 font-display text-xl text-ink">{copy.areas}</h4>
+      <div className="grid grid-cols-3 gap-3">
+        {copy.cards.map(([title, description], i) => (
+          <div key={title} className="min-w-0 rounded-xl border border-line bg-surface/80 p-4 transition hover:-translate-y-1 hover:border-amber/60 hover:shadow-md">
+            <span aria-hidden="true" className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber/10 font-mono text-xl font-bold text-amber">{icons[i]}</span>
+            <h5 className="mt-3 text-sm font-semibold text-ink">{title}</h5>
+            <p className="mt-1 text-xs leading-5 text-ink/60">{description}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-5 grid grid-cols-3 gap-2 border-t border-line pt-4">
+        {copy.features.map((feature, i) => <div key={feature} className="flex items-center justify-center gap-2 text-center text-xs font-medium text-ink/75"><span aria-hidden="true" className="text-amber">{['◉','✓','◇'][i]}</span>{feature}</div>)}
+      </div>
+    </section>
+  );
+};
+
 const CompetitionSection: React.FC = () => {
   const { t } = useLanguage();
   const [winner, setWinner] = useState<MonthlyWinnerEntry | null>(null);
@@ -160,6 +196,7 @@ const CompetitionSection: React.FC = () => {
           </div>
         </div>
       </div>
+      <SchoolShowcase />
     </div>
   );
 };
