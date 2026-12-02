@@ -232,17 +232,34 @@ export default function WinnerOfMonth() {
       <div className="mt-4">
         <div className="bg-chalk border border-line rounded-sm p-3">
           {periodEnded ? (
-            <div className="text-center py-2">
-              <p className="text-2xl">🏆</p>
+            <div className={monthWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
               {monthWinner ? (
-                <p className="text-sm text-ink mt-1">
-                  <strong>{monthWinner.name}</strong>
-                  {t('monthWinnerSuffix', { points: monthWinner.points })}
-                </p>
+                <>
+                  <style>{`
+                    @keyframes winner-confetti { 0% { transform: translateY(-20px) rotate(0deg); opacity: 0; } 15% { opacity: .85; } 85% { opacity: .65; } 100% { transform: translateY(290px) rotate(320deg); opacity: 0; } }
+                    @keyframes winner-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+                    .winner-confetti { animation: winner-confetti 5s linear infinite; }
+                    .winner-trophy { animation: winner-float 3s ease-in-out infinite; }
+                    @media (prefers-reduced-motion: reduce) { .winner-confetti { display:none; } .winner-trophy { animation:none; } }
+                  `}</style>
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+                    {Array.from({ length: 20 }, (_, i) => (
+                      <span key={i} className="winner-confetti absolute top-0 rounded-sm" style={{ left: `${(i * 37) % 100}%`, width: 4 + i % 4, height: 7 + i % 5, backgroundColor: ['#f5b942','#ff7849','#fff1a6','#d6a4ff','#5ed6bc'][i % 5], animationDelay: `-${i * .37}s` }} />
+                    ))}
+                  </div>
+                  <p aria-hidden="true" className="winner-trophy text-4xl">✨ 🏆 ✨</p>
+                  {monthWinner.imageUrl && <img src={monthWinner.imageUrl} alt="" className="mx-auto mt-3 h-20 w-20 rounded-full border-4 border-amber object-cover shadow-[0_0_24px_rgba(245,185,66,0.45)]" />}
+                  <p className="mt-3 text-xs font-bold uppercase tracking-widest text-amber">{language === 'ht' ? 'Felisitasyon!' : language === 'fr' ? 'Félicitations !' : 'Congratulations!'}</p>
+                  <p className="mt-2 text-base text-ink">
+                    <span aria-hidden="true">🔥 </span><strong className="text-xl">{monthWinner.name}</strong>
+                    {t('monthWinnerSuffix', { points: monthWinner.points })}<span aria-hidden="true"> 🎉</span>
+                  </p>
+                  <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">$100</span>
+                </>
               ) : (
                 <p className="text-sm text-ink mt-1">{t('contestEndedNoWinner')}</p>
               )}
-              <p className="text-xs text-ink/50 mt-1">{t('waitingForAdminReset')}</p>
+              <p className="relative mt-3 text-xs text-ink/70">{t('waitingForAdminReset')}</p>
             </div>
           ) : !question ? (
             <>
