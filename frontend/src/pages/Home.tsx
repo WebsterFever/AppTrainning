@@ -115,13 +115,13 @@ const SchoolShowcase: React.FC = () => {
   const icons = ['✦', '</>', '▦'];
   return (
     <section className="mt-8 hidden lg:block" aria-label="Webster Technology School">
-      <div className="relative isolate overflow-hidden rounded-2xl border border-amber/30 bg-slate-950 px-6 py-7 text-white shadow-lg">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-indigo-900/70 via-slate-950 to-slate-900" />
+      <div className="relative isolate overflow-hidden rounded-2xl border border-amber/30 bg-amber/5 px-6 py-7 text-ink shadow-sm dark:bg-slate-950 dark:text-white dark:shadow-lg">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-br from-amber/15 via-white to-amber/5 dark:from-indigo-900/70 dark:via-slate-950 dark:to-slate-900" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-20 -z-10 h-64 w-64 rounded-full bg-amber/20 blur-3xl motion-safe:animate-pulse" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 opacity-10" style={{backgroundImage:'radial-gradient(circle, #ffffff 1px, transparent 1px)',backgroundSize:'24px 24px'}} />
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber">Webster Technology School</p>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 text-amber opacity-20 dark:text-white dark:opacity-10" style={{backgroundImage:'radial-gradient(circle, currentColor 1px, transparent 1px)',backgroundSize:'24px 24px'}} />
+        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-800 dark:text-amber">Webster Technology School</p>
         <h3 className="mt-3 max-w-xl font-display text-3xl leading-tight xl:text-4xl">{copy.title}</h3>
-        <p className="mt-3 max-w-lg text-sm leading-6 text-slate-300">{copy.body}</p>
+        <p className="mt-3 max-w-lg text-sm leading-6 text-ink/70 dark:text-slate-300">{copy.body}</p>
         <a href="#upcoming-classes" className="mt-5 inline-flex items-center gap-3 rounded-lg bg-amber px-5 py-3 text-sm font-bold text-midnight transition hover:-translate-y-0.5 hover:brightness-110">{copy.cta}<span aria-hidden="true">→</span></a>
       </div>
       <h4 className="mb-3 mt-6 font-display text-xl text-ink">{copy.areas}</h4>
