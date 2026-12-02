@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
-import { api, ClassItem } from '../lib/api';
+import { api, ClassItem, MonthlyWinnerEntry } from '../lib/api';
 import ClassCard from '../components/ClassCard';
 import { ClassCardSkeleton } from '../components/Skeletons';
 import Header from '../components/Header';
@@ -81,54 +81,25 @@ const StatsDisplay: React.FC<{ stats: { upcoming: number; past: number; registra
   );
 };
 
-const WinnerCard: React.FC<{ place: number; name: string; points: number; image: string; isFirst?: boolean }> = ({
-  place,
-  name,
-  points,
-  image,
-  isFirst = false,
-}) => {
-  const { t } = useLanguage();
-  const baseClasses = 'relative overflow-hidden rounded-2xl p-5 text-center shadow-sm';
-  const placeClasses = isFirst
-    ? 'border-2 border-amber/60 bg-amber/5 shadow-md'
-    : 'border border-line bg-chalk/50';
-
+const WinnerCard: React.FC<{ winner: MonthlyWinnerEntry }> = ({ winner }) => {
+  const { t, language } = useLanguage();
+  const locale = language === 'fr' ? 'fr-FR' : language === 'ht' ? 'ht-HT' : 'en-US';
+  const month = new Date(winner.periodMonth + '-01T12:00:00Z');
+  const monthLabel = Number.isNaN(month.getTime()) ? winner.periodMonth :
+    language === 'ht' ? ['Janvye','Fevriye','Mas','Avril','Me','Jen','Jiyè','Out','Septanm','Oktòb','Novanm','Desanm'][month.getUTCMonth()] + ' ' + month.getUTCFullYear() :
+    month.toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return (
-    <div className={`${baseClasses} ${placeClasses}`}>
-      <div
-        className={`absolute right-3 top-3 rounded-full px-3 py-1 font-mono text-[10px] font-semibold ${isFirst ? 'bg-amber text-midnight' : 'border border-line bg-surface text-ink'
-          }`}
-      >
-        {t('placeOrdinal', { place })}
+    <div className="relative mx-auto w-full max-w-md overflow-hidden rounded-2xl border-2 border-amber/60 bg-amber/5 p-5 text-center shadow-md">
+      <div className="text-4xl">🏆</div>
+      <div className="mx-auto mt-3 flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-amber/30 bg-surface shadow-md">
+        {winner.contestantImageUrl ? <img src={winner.contestantImageUrl} alt={winner.contestantName} className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <span className="text-3xl">👤</span>}
       </div>
-
-      <div className="text-4xl">{['🥇', '🥈', '🥉'][place - 1]}</div>
-
-      <div
-        className={`mx-auto mt-3 overflow-hidden rounded-full border-4 ${isFirst ? 'border-amber/30' : 'border-line'
-          } bg-surface shadow-md ${isFirst ? 'h-24 w-24' : 'h-20 w-20'}`}
-      >
-        <img src={image} alt={`${name} - ${place} place winner`} className="h-full w-full object-cover" />
-      </div>
-
-      <h3 className={`mt-4 font-display font-semibold text-ink ${isFirst ? 'text-2xl' : 'text-xl'}`}>
-        {name}
-      </h3>
-
-      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink/45">
-        {t('place', { place })}
-      </p>
-
-      <div
-        className={`mt-4 rounded-xl px-4 py-3 ${isFirst ? 'bg-amber' : 'border border-line bg-surface'}`}
-      >
-        <strong className={`block text-xl ${isFirst ? 'text-midnight' : 'text-ink'}`}>
-          {t('pts', { points })}
-        </strong>
-        <span className={`text-xs ${isFirst ? 'text-midnight/70' : 'text-ink/45'}`}>
-          {t('monthlyScore')}
-        </span>
+      <h3 className="mt-4 font-display text-2xl font-semibold text-ink">{winner.contestantName} 👑</h3>
+      <p className="mt-1 font-mono text-xs text-ink/60">{monthLabel}</p>
+      <div className="mt-4 rounded-xl bg-amber px-4 py-3 text-midnight">
+        <strong className="block text-xl">{t('pts', { points: winner.points })}</strong>
+        <span className="block text-2xl font-semibold">$100</span>
+        <span className="text-xs">{t('winnerOfTheMonth')}</span>
       </div>
     </div>
   );
@@ -136,11 +107,25 @@ const WinnerCard: React.FC<{ place: number; name: string; points: number; image:
 
 const CompetitionSection: React.FC = () => {
   const { t } = useLanguage();
-  const winners = [
-    { place: 1, name: 'Ana', points: 120, image: 'https://randomuser.me/api/portraits/women/44.jpg' },
-    { place: 2, name: 'John', points: 95, image: 'https://randomuser.me/api/portraits/men/35.jpg' },
-    { place: 3, name: 'Maria', points: 78, image: 'https://randomuser.me/api/portraits/women/68.jpg' },
-  ];
+  const [winner, setWinner] = useState<MonthlyWinnerEntry | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const history = await api.getContestHistory();
+        if (!active) return;
+        setWinner([...history].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.createdAt.localeCompare(a.createdAt))[0] ?? null);
+        setLoaded(true);
+      } catch (error) {
+        console.error('Unable to load monthly winner', error);
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, []);
 
   return (
     <div className="relative flex h-full flex-col">
@@ -158,17 +143,8 @@ const CompetitionSection: React.FC = () => {
         </p>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {winners.map((winner) => (
-          <WinnerCard
-            key={winner.place}
-            place={winner.place}
-            name={winner.name}
-            points={winner.points}
-            image={winner.image}
-            isFirst={winner.place === 1}
-          />
-        ))}
+      <div className="mt-8">
+        {winner ? <WinnerCard winner={winner} /> : loaded ? <p className="text-center text-sm text-ink/60">{t('noPastWinnersYet')}</p> : null}
       </div>
 
       <div className="mt-6 rounded-2xl border border-line bg-surface/80 p-4 sm:p-5">
