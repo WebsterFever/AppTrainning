@@ -177,13 +177,11 @@ export class ContestService {
     };
   }
 
-  async submitAnswer(dto: SubmitAnswerDto): Promise<{ correct: boolean; won: boolean; points: number }> {
+  async submitAnswer(dto: SubmitAnswerDto, contestantId: string): Promise<{ correct: boolean; won: boolean; points: number }> {
     const settings = await this.getSettings();
     if (this.isPeriodEnded(settings)) throw new ForbiddenException(CLOSED_MESSAGE);
 
-    const email = dto.email.toLowerCase();
-
-    const contestant = await this.contestantsRepo.findOne({ where: { email } });
+    const contestant = await this.contestantsRepo.findOne({ where: { id: contestantId } });
     if (!contestant) {
       throw new NotFoundException('Subscribe to the contest before answering.');
     }
@@ -237,7 +235,7 @@ export class ContestService {
     const won = (result.affected ?? 0) > 0;
     if (won) {
       contestant.points += FIRST_CORRECT_POINTS;
-      await this.contestantsRepo.save(contestant);
+      await this.contestantsRepo.increment({ id: contestant.id }, 'points', FIRST_CORRECT_POINTS);
     }
 
     return { correct: true, won, points: contestant.points };
