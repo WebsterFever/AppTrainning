@@ -1,4 +1,6 @@
 import { Controller, Delete, Body, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { ParticipantAuthService } from './participant-auth.service';
+import { ParticipantResetDto } from './dto/participant-auth.dto';
 import { ContestService } from './contest.service';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -6,7 +8,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 @UseGuards(JwtAuthGuard)
 @Controller('admin/contest')
 export class AdminContestController {
-  constructor(private readonly contestService: ContestService) {}
+  constructor(private readonly contestService: ContestService, private readonly auth: ParticipantAuthService) {}
 
   @Post('questions')
   createQuestion(@Body() dto: CreateQuestionDto) {
@@ -31,6 +33,11 @@ export class AdminContestController {
   @Get('contestants')
   listContestants() {
     return this.contestService.listContestantsForAdmin();
+  }
+
+  @Patch('contestants/:id/password')
+  resetPassword(@Param('id') id: string, @Body() dto: ParticipantResetDto) {
+    return this.auth.resetPassword(id, dto.password, dto.confirmPassword);
   }
 
   @Delete('contestants/:id')
