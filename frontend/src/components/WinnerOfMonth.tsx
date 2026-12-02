@@ -397,9 +397,9 @@ export default function WinnerOfMonth() {
                   {!showJoinForm ? (
                     <button
                       onClick={() => setShowJoinForm(true)}
-                      className="btn-outline w-full text-xs"
+                      className="w-full rounded-lg bg-amber px-4 py-4 text-sm font-bold text-midnight shadow-lg ring-2 ring-amber/50 ring-offset-2 ring-offset-surface motion-safe:animate-pulse hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber"
                     >
-                      {t('joinNowToBeReady')}
+                      <span aria-hidden="true">🚀 </span>{t('joinNowToBeReady')}
                     </button>
                   ) : (
                     <form onSubmit={joinOnly} className="space-y-2">
