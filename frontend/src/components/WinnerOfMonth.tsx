@@ -265,7 +265,7 @@ export default function WinnerOfMonth() {
                   {winnerMonthLabel && <p className="mt-2 text-sm font-semibold text-amber">{language === 'ht' ? 'Gayan ' + winnerMonthLabel : language === 'fr' ? 'Gagnant — ' + winnerMonthLabel : 'Winner — ' + winnerMonthLabel}</p>}
                   <p className="mt-2 text-base text-ink">
                     <span aria-hidden="true">🔥 </span><strong className="text-xl">{celebratedWinner.name}</strong>
-                    {periodEnded && monthWinner ? t('monthWinnerSuffix', { points: celebratedWinner.points }) : ` · ${t('pts', { points: celebratedWinner.points })}`}<span aria-hidden="true"> 🎉</span>
+                    {language === 'ht' ? ` genyen ak ${celebratedWinner.points} pwen!` : language === 'fr' ? ` a gagné avec ${celebratedWinner.points} points !` : ` won with ${celebratedWinner.points} points!`}<span aria-hidden="true"> 🎉</span>
                   </p>
                   <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">$100</span>
                 </>
