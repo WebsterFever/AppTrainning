@@ -1,3 +1,4 @@
+import { ParticipantAuthService } from './participant-auth.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Contestant } from './contestant.entity';
@@ -20,6 +21,6 @@ import { AdminContestController } from './admin-contest.controller';
     ]),
   ],
   controllers: [ContestController, AdminContestController],
-  providers: [ContestService],
+  providers: [ContestService, ParticipantAuthService],
 })
 export class ContestModule {}
