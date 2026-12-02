@@ -35,6 +35,9 @@ export default function WinnerOfMonth() {
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<MonthlyWinnerEntry[]>([]);
 
+  const refreshHistory = () => api.getContestHistory().then(setHistory).catch(() => {});
+  const latestWinner = [...history].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.createdAt.localeCompare(a.createdAt))[0];
+  const celebratedWinner = periodEnded && monthWinner ? monthWinner : latestWinner ? { name: latestWinner.contestantName, imageUrl: latestWinner.contestantImageUrl, points: latestWinner.points } : undefined;
   const loadLeaderboard = () =>
     api
       .getLeaderboard()
@@ -47,6 +50,7 @@ export default function WinnerOfMonth() {
 
   useEffect(() => {
     loadLeaderboard();
+    refreshHistory();
   }, []);
 
   // Re-fetch the question whenever the site language changes so it always
@@ -67,6 +71,7 @@ export default function WinnerOfMonth() {
     const refreshTimer = setInterval(() => {
       api.getCurrentQuestion(language).then(setQuestion);
       loadLeaderboard();
+      refreshHistory();
     }, 60000);
     return () => {
       clearInterval(tickTimer);
@@ -229,11 +234,9 @@ export default function WinnerOfMonth() {
         </p>
       )}
 
-      <div className="mt-4">
-        <div className="bg-chalk border border-line rounded-sm p-3">
-          {periodEnded ? (
-            <div className={monthWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
-              {monthWinner ? (
+      {celebratedWinner && <div className="mt-4">
+            <div className={celebratedWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
+              {celebratedWinner ? (
                 <>
                   <style>{`
                     @keyframes winner-confetti { 0% { transform: translateY(-20px) rotate(0deg); opacity: 0; } 15% { opacity: .85; } 85% { opacity: .65; } 100% { transform: translateY(290px) rotate(320deg); opacity: 0; } }
@@ -248,19 +251,25 @@ export default function WinnerOfMonth() {
                     ))}
                   </div>
                   <p aria-hidden="true" className="winner-trophy text-4xl">✨ 🏆 ✨</p>
-                  {monthWinner.imageUrl && <img src={monthWinner.imageUrl} alt="" className="mx-auto mt-3 h-20 w-20 rounded-full border-4 border-amber object-cover shadow-[0_0_24px_rgba(245,185,66,0.45)]" />}
+                  {celebratedWinner.imageUrl && <img src={celebratedWinner.imageUrl} alt="" className="mx-auto mt-3 h-20 w-20 rounded-full border-4 border-amber object-cover shadow-[0_0_24px_rgba(245,185,66,0.45)]" />}
                   <p className="mt-3 text-xs font-bold uppercase tracking-widest text-amber">{language === 'ht' ? 'Felisitasyon!' : language === 'fr' ? 'Félicitations !' : 'Congratulations!'}</p>
                   <p className="mt-2 text-base text-ink">
-                    <span aria-hidden="true">🔥 </span><strong className="text-xl">{monthWinner.name}</strong>
-                    {t('monthWinnerSuffix', { points: monthWinner.points })}<span aria-hidden="true"> 🎉</span>
+                    <span aria-hidden="true">🔥 </span><strong className="text-xl">{celebratedWinner.name}</strong>
+                    {periodEnded && monthWinner ? t('monthWinnerSuffix', { points: celebratedWinner.points }) : ` · ${t('pts', { points: celebratedWinner.points })} · ${latestWinner?.periodMonth ?? ''}`}<span aria-hidden="true"> 🎉</span>
                   </p>
                   <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">$100</span>
                 </>
               ) : (
                 <p className="text-sm text-ink mt-1">{t('contestEndedNoWinner')}</p>
               )}
-              <p className="relative mt-3 text-xs text-ink/70">{t('waitingForAdminReset')}</p>
+              
             </div>
+
+      </div>}
+      <div className="mt-4">
+        <div className="bg-chalk border border-line rounded-sm p-3">
+          {periodEnded ? (
+            <p className="text-center text-xs text-ink/70">{t('waitingForAdminReset')}</p>
           ) : !question ? (
             <>
               <p className="text-xs text-ink/50">
