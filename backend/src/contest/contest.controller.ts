@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, Query, Headers, Patch, UseGuards } from '@nestjs/common';
 import { ContestService } from './contest.service';
 import { ParticipantAuthService } from './participant-auth.service';
-import { ParticipantLoginDto, ParticipantClaimDto, ParticipantRegisterDto, ParticipantProfileDto } from './dto/participant-auth.dto';
+import { ParticipantLoginDto, ParticipantRegisterDto, ParticipantProfileDto } from './dto/participant-auth.dto';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { SubmitAnswerDto } from './dto/submit-answer.dto';
 
@@ -23,12 +23,6 @@ export class ContestController {
     return this.auth.login(dto.email, dto.password);
   }
 
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @Post('claim')
-  claim(@Body() dto: ParticipantClaimDto) {
-    return this.auth.claim(dto.email, dto.password, dto.confirmPassword);
-  }
 
   @Get('me')
   me(@Headers('authorization') header?: string) {
