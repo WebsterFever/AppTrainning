@@ -19,3 +19,6 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run build
+
+      - if: matrix.project == 'backend'
+        run: node --test test/participant-auth.test.cjs
