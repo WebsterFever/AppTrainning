@@ -512,6 +512,19 @@ export interface ContestIdentity {
   imageUrl: string;
 }
 
+export interface ParticipantProfile extends ContestIdentity { id: string; points: number }
+export interface ParticipantSession { participant: ParticipantProfile; token: string }
+export type ParticipantLoginResult = ParticipantSession | { requiresPassword: true };
+const PARTICIPANT_TOKEN_KEY = 'classboard_participant_token';
+export const participantToken = {
+  get: () => localStorage.getItem(PARTICIPANT_TOKEN_KEY),
+  set: (token: string) => localStorage.setItem(PARTICIPANT_TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(PARTICIPANT_TOKEN_KEY),
+};
+function participantHeaders(): Record<string, string> {
+  return { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (participantToken.get() ?? '') };
+}
+
 const CONTEST_IDENTITY_KEY = 'classboard_contest_identity';
 
 export const contestIdentity = {
@@ -903,12 +916,29 @@ export const api = {
       body: JSON.stringify({ text }),
     }).then((r) => handle<ChatMessage>(r)),
 
-  subscribeContest: (name: string, email: string, phone: string, imageUrl: string) =>
+  subscribeContest: (name: string, email: string, phone: string, imageUrl: string, password: string, confirmPassword: string) =>
     fetch(`${BASE_URL}/contest/subscribe`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, phone, imageUrl }),
-    }).then((r) => handle<{ id: string }>(r)),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, phone, imageUrl, password, confirmPassword }),
+    }).then((r) => handle<ParticipantSession>(r)),
+
+  loginContest: (email: string, password: string) =>
+    fetch(`${BASE_URL}/contest/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) }).then(r => handle<ParticipantLoginResult>(r)),
+
+  claimContest: (email: string, password: string, confirmPassword: string) =>
+    fetch(`${BASE_URL}/contest/claim`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, confirmPassword }) }).then(r => handle<ParticipantSession>(r)),
+
+  getContestProfile: () =>
+    fetch(`${BASE_URL}/contest/me`, { headers: participantHeaders() }).then(r => handle<ParticipantProfile>(r)),
+
+  updateContestProfile: (input: ContestIdentity & { currentPassword: string; password?: string; confirmPassword?: string }) =>
+    fetch(`${BASE_URL}/contest/me`, { method: 'PATCH', headers: participantHeaders(), body: JSON.stringify(input) }).then(r => handle<{ participant: ParticipantProfile; requiresLogin: boolean }>(r)),
+
+  logoutContest: () =>
+    fetch(`${BASE_URL}/contest/logout`, { method: 'POST', headers: participantHeaders() }).then(r => handle<{ success: boolean }>(r)),
+
+  resetContestantPassword: (id: string, password: string, confirmPassword: string) =>
+    fetch(`${BASE_URL}/admin/contest/contestants/${encodeURIComponent(id)}/password`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeader() }, body: JSON.stringify({ password, confirmPassword }) }).then(r => handle<{ success: boolean }>(r)),
 
   uploadContestPhoto: (file: File) => {
     const form = new FormData();
@@ -941,7 +971,7 @@ export const api = {
   submitContestAnswer: (email: string, answer: string) =>
     fetch(`${BASE_URL}/contest/answer`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: participantHeaders(),
       body: JSON.stringify({ email, answer }),
     }).then((r) => handle<{ correct: boolean; won: boolean; points: number }>(r)),
 
