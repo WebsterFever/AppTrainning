@@ -45,6 +45,23 @@ export default function AdminContest() {
   const [loading, setLoading] = useState(true);
   const [pendingReset, setPendingReset] = useState(false);
   const [pendingContestant, setPendingContestant] = useState<AdminContestant | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<AdminContestant | null>(null);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState('');
+  const resetParticipantPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!passwordTarget || passwordBusy) return;
+    setPasswordBusy(true); setPasswordError('');
+    try {
+      await api.resetContestantPassword(passwordTarget.id, temporaryPassword, passwordConfirmation);
+      setPasswordNotice('Password reset for ' + passwordTarget.name + '. Previous sessions revoked.');
+      setPasswordTarget(null); setTemporaryPassword(''); setPasswordConfirmation('');
+    } catch (err) { setPasswordError(err instanceof Error ? err.message : 'Password reset failed'); }
+    finally { setPasswordBusy(false); }
+  };
   const [removingContestant, setRemovingContestant] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [periodEnded, setPeriodEnded] = useState(false);
@@ -259,6 +276,7 @@ export default function AdminContest() {
         </div>}
         {panelButton('contestants', `Contestants (${contestants.length})`)}
         {contestPanel === 'contestants' && <div>
+            {passwordNotice && <p role="status" className="text-sm text-ink mb-2">{passwordNotice}</p>}
             {loading ? (
               <p className="text-sm text-ink/40">Loading…</p>
             ) : contestants.length === 0 ? (
@@ -283,6 +301,7 @@ export default function AdminContest() {
                     <span className="text-sm font-mono text-amber flex-shrink-0">
                       {c.points} pts
                     </span>
+                    <button type="button" className="btn-outline text-xs px-2 py-1" onClick={() => { setPasswordTarget(c); setTemporaryPassword(''); setPasswordConfirmation(''); setPasswordError(''); setPasswordNotice(''); }}>Reset password</button>
                     <button type="button" className="btn-danger-outline text-xs px-2 py-1 flex-shrink-0" onClick={() => setPendingContestant(c)} aria-label={`Delete ${c.name}`}>
                       Delete
                     </button>
@@ -359,6 +378,17 @@ export default function AdminContest() {
         </div>}
       </div>
 
+      {passwordTarget && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <form role="dialog" aria-modal="true" aria-label="Reset participant password" onSubmit={resetParticipantPassword} className="bg-surface border border-line rounded-xl p-5 w-full max-w-sm space-y-3">
+          <h3 className="font-display text-lg text-ink">Reset password for {passwordTarget.name}</h3>
+          <p className="text-xs text-ink/70">Verify the participant's identity before resetting. Share the temporary password privately and ask them to change it. Their points and history will remain.</p>
+          <label className="block text-sm text-ink">Temporary password<input className="input" type="password" autoComplete="new-password" required minLength={8} value={temporaryPassword} onChange={e => setTemporaryPassword(e.target.value)} /></label>
+          <label className="block text-sm text-ink">Confirm password<input className="input" type="password" autoComplete="new-password" required minLength={8} value={passwordConfirmation} onChange={e => setPasswordConfirmation(e.target.value)} /></label>
+          {passwordError && <p role="alert" className="text-coral text-xs">{passwordError}</p>}
+          <button disabled={passwordBusy || temporaryPassword !== passwordConfirmation} className="btn-primary w-full">Reset password</button>
+          <button type="button" disabled={passwordBusy} className="btn-outline w-full" onClick={() => { setPasswordTarget(null); setTemporaryPassword(''); setPasswordConfirmation(''); }}>Cancel</button>
+        </form>
+      </div>}
       {pendingContestant && (
         <ConfirmDialog
           title="Delete this participant?"
