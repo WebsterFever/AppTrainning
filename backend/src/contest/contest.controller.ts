@@ -1,15 +1,50 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Headers, Patch, UseGuards } from '@nestjs/common';
 import { ContestService } from './contest.service';
-import { SubscribeContestantDto } from './dto/subscribe-contestant.dto';
+import { ParticipantAuthService } from './participant-auth.service';
+import { ParticipantLoginDto, ParticipantClaimDto, ParticipantRegisterDto, ParticipantProfileDto } from './dto/participant-auth.dto';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { SubmitAnswerDto } from './dto/submit-answer.dto';
 
 @Controller('contest')
 export class ContestController {
-  constructor(private readonly contestService: ContestService) {}
+  constructor(private readonly contestService: ContestService, private readonly auth: ParticipantAuthService) {}
 
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('subscribe')
-  subscribe(@Body() dto: SubscribeContestantDto) {
-    return this.contestService.subscribe(dto);
+  subscribe(@Body() dto: ParticipantRegisterDto) {
+    return this.auth.register(dto);
+  }
+
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('login')
+  login(@Body() dto: ParticipantLoginDto) {
+    return this.auth.login(dto.email, dto.password);
+  }
+
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('claim')
+  claim(@Body() dto: ParticipantClaimDto) {
+    return this.auth.claim(dto.email, dto.password, dto.confirmPassword);
+  }
+
+  @Get('me')
+  me(@Headers('authorization') header?: string) {
+    return this.auth.me(header);
+  }
+
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Patch('me')
+  update(@Headers('authorization') header: string, @Body() dto: ParticipantProfileDto) {
+    return this.auth.updateProfile(header, dto);
+  }
+
+  @Post('logout')
+  logout(@Headers('authorization') header?: string) {
+    return this.auth.logout(header);
   }
 
   @Get('leaderboard')
@@ -35,8 +70,9 @@ export class ContestController {
   }
 
   @Post('answer')
-  answer(@Body() dto: SubmitAnswerDto) {
-    return this.contestService.submitAnswer(dto);
+  async answer(@Body() dto: SubmitAnswerDto, @Headers('authorization') header?: string) {
+    const participant = await this.auth.authenticate(header);
+    return this.contestService.submitAnswer({ ...dto, email: participant.email });
   }
 
   @Get('history')
