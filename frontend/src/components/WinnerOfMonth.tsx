@@ -46,7 +46,7 @@ export default function WinnerOfMonth() {
       .then((data) => {
         setPeriodEnded(data.periodEnded);
         setMonthWinner(data.monthWinner);
-        setContestants(data.contestants);
+        setContestants(data.contestants.filter((contestant) => contestant.points > 0));
       })
       .finally(() => setLoading(false));
 
