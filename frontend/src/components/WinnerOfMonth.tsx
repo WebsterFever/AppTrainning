@@ -83,6 +83,10 @@ export default function WinnerOfMonth() {
   }, [language]);
 
   const leaderPoints = contestants.reduce((max, c) => Math.max(max, c.points), 0);
+  const monthParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric' }).formatToParts(now);
+  const contestYear = Number(monthParts.find(p => p.type === 'year')?.value);
+  const contestMonth = Number(monthParts.find(p => p.type === 'month')?.value);
+  const monthlyMaximum = new Date(Date.UTC(contestYear, contestMonth, 0)).getUTCDate() * 10;
   const nextQuestionTime = getNextQuestionTime(now);
   const remaining = Math.max(0, Math.ceil((nextQuestionTime.getTime() - now.getTime()) / 1000));
   const countdown = (next: boolean) => (
@@ -260,7 +264,7 @@ export default function WinnerOfMonth() {
         ) : (
           <div className="space-y-2">
             {contestants.map((c, i) => {
-              const pct = leaderPoints > 0 ? Math.min(100, (c.points / leaderPoints) * 100) : 0;
+              const pct = monthlyMaximum > 0 ? Math.min(100, (c.points / monthlyMaximum) * 100) : 0;
               const isLeader = leaderPoints > 0 && c.points === leaderPoints;
               const isExpanded = expandedId === c.id;
               return (
