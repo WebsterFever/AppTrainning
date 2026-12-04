@@ -297,7 +297,7 @@ export default function WinnerOfMonth() {
                       </div>
                     </div>
                   </div>
-                  <p className="ml-12 mt-1 text-[11px] text-ink/60">{leaderPoints === 0 ? t('rankingNoPoints') : isLeader ? t(periodEnded ? 'rankingTopScore' : 'rankingLeader') : c.points === leaderPoints ? (language === 'ht' ? 'Menm kantite pwen ak lidè a' : language === 'fr' ? 'À égalité de points avec le leader' : 'Tied on points with the leader') : t('rankingBehind', { points: leaderPoints - c.points })}</p>
+                  {isLeader && <p className="ml-12 mt-1 text-[11px] text-ink/60">{t(periodEnded ? 'rankingTopScore' : 'rankingLeader')}</p>}
                   {isExpanded && (
                     <div className="mt-1.5 ml-6 pl-2 border-l-2 border-line text-xs text-ink/50 space-y-0.5">
                       <p>{t('rankHash', { rank: i + 1 })}</p>
