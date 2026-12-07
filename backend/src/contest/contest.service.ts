@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Contestant } from './contestant.entity';
 import { DailyQuestion } from './daily-question.entity';
 import { QuestionAttempt } from './question-attempt.entity';
@@ -35,12 +35,6 @@ function noonNewYork(year: number, month: number, day: number): Date {
   return new Date(date.getTime() - offset * 60 * 60 * 1000);
 }
 
-function nextNoonNewYork(now: Date): Date {
-  const { year, month, day } = newYorkParts(now);
-  const today = noonNewYork(year, month, day);
-  if (now < today) return today;
-  return noonNewYork(year, month, day + 1);
-}
 
 
 function currentPeriodMonth(): string {
@@ -266,9 +260,14 @@ export class ContestService {
   }
 
   private async getLatestQuestion(): Promise<DailyQuestion | null> {
+    const now = new Date();
+    const day = newYorkParts(now);
+    const today = noonNewYork(day.year, day.month, day.day);
+    const start = now < today ? noonNewYork(day.year, day.month, day.day - 1) : today;
     const [question] = await this.questionsRepo
       .createQueryBuilder('q')
-      .where('(q.scheduled_at IS NULL OR q.scheduled_at <= :now)', { now: new Date() })
+      .where('COALESCE(q.scheduled_at, q.created_at) <= :now', { now })
+      .andWhere('COALESCE(q.scheduled_at, q.created_at) >= :start', { start })
       .orderBy('COALESCE(q.scheduled_at, q.created_at)', 'DESC')
       .addOrderBy('q.created_at', 'DESC')
       .limit(1)
@@ -284,15 +283,17 @@ export class ContestService {
 
     // Each submission reserves the next unoccupied noon slot. Publishing is
     // determined by scheduledAt on every read; no cron job or admin action.
-    const queued = await this.questionsRepo.find({
-      where: { scheduledAt: MoreThan(new Date()) },
-      order: { scheduledAt: 'DESC' },
-      take: 1,
-    });
-    let scheduledAt = nextNoonNewYork(new Date());
-    if (queued[0]?.scheduledAt && queued[0].scheduledAt >= scheduledAt) {
-      const last = newYorkParts(queued[0].scheduledAt);
-      scheduledAt = noonNewYork(last.year, last.month, last.day + 1);
+    const now = new Date();
+    const today = newYorkParts(now);
+    let scheduledAt = noonNewYork(today.year, today.month, today.day);
+    const existing = await this.questionsRepo.find({ select: { scheduledAt: true, createdAt: true } });
+    const occupied = new Set(existing.map(q => {
+      const day = newYorkParts(q.scheduledAt ?? q.createdAt);
+      return noonNewYork(day.year, day.month, day.day).getTime();
+    }));
+    while (occupied.has(scheduledAt.getTime())) {
+      const day = newYorkParts(scheduledAt);
+      scheduledAt = noonNewYork(day.year, day.month, day.day + 1);
     }
     const question = this.questionsRepo.create({
       scheduledAt,
