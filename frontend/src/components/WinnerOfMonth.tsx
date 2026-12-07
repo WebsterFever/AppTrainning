@@ -82,6 +82,24 @@ export default function WinnerOfMonth() {
     };
   }, [language]);
 
+  const showDailyNotice = now.getTime() >= Date.parse('2026-12-07T17:00:00Z') && now.getTime() < Date.parse('2026-12-08T17:00:00Z');
+  const dailyNotice = language === 'ht' ? {
+    title: 'Avi enpòtan',
+    apology: 'Nou mande tout patisipan yo padon pou pwoblèm ki te genyen ak kesyon jodi a, 7 desanm 2026.',
+    next: 'Pwochen kesyon an ap disponib demen a 12:00 PM pou tout patisipan yo.',
+    thanks: 'Mèsi pou konpreyansyon ak konfyans nou.',
+  } : language === 'fr' ? {
+    title: 'Avis important',
+    apology: 'Nous présentons nos excuses à tous les participants pour le problème rencontré avec la question d’aujourd’hui, le 7 décembre 2026.',
+    next: 'La prochaine question sera disponible demain à 12h00 pour tous les participants.',
+    thanks: 'Merci pour votre compréhension et votre confiance.',
+  } : {
+    title: 'Important Notice',
+    apology: "We apologize to all participants for the issue with today's question, December 7, 2026.",
+    next: 'The next question will be available tomorrow at 12:00 PM for all participants.',
+    thanks: 'Thank you for your understanding and trust.',
+  };
+
   const leaderPoints = contestants.reduce((max, c) => Math.max(max, c.points), 0);
   const monthParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric' }).formatToParts(now);
   const contestYear = Number(monthParts.find(p => p.type === 'year')?.value);
@@ -173,6 +191,15 @@ export default function WinnerOfMonth() {
         <span className="badge bg-amber text-midnight">$100</span>
       </div>
       <p className="text-xs text-ink/60 mt-1">{t('contestIntro')}</p>
+      {showDailyNotice && (
+        <aside role="status" className="mt-4 rounded-xl border border-amber/70 bg-amber/5 p-4 text-sm leading-relaxed text-ink">
+          <h4 className="mb-2 flex items-center gap-2 font-bold text-ink"><span aria-hidden="true">📢</span>{dailyNotice.title}</h4>
+          <p>{dailyNotice.apology}</p>
+          <p className="mt-2 font-semibold">{dailyNotice.next}</p>
+          <p className="mt-2">{dailyNotice.thanks}</p>
+          <p className="mt-3 font-semibold">— Webster Technology School</p>
+        </aside>
+      )}
       {celebratedWinner && <div className="mt-4">
             <div className={celebratedWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
               {celebratedWinner ? (
