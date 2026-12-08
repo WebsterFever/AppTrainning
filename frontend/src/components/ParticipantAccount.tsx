@@ -45,6 +45,10 @@ export default function ParticipantAccount({ profile, onChange }: { profile: Par
     finally { participantToken.clear(); contestIdentity.clear(); onChange(null); switchMode('closed'); setBusy(false); }
   };
   return <section className="mt-4 space-y-4">
+    {!profile && <div className="space-y-1.5 text-center">
+      <h4 className="text-sm font-bold text-ink">{tr('Want to participate in the competition?', 'Vous souhaitez participer au concours ?', 'Ou vle patisipe nan konpetisyon an?')}</h4>
+      <p className="text-xs leading-relaxed text-ink/80">{tr('Click', 'Cliquez sur', 'Klike sou')} <strong className="text-ink">{tr('Login','Connexion','Konekte')}</strong> {tr('if you already have an account, or', 'si vous avez déjà un compte, ou sur', 'si ou deja gen yon kont, oswa sou')} <strong className="text-ink">{tr('Register','Inscription','Enskri')}</strong> {tr('to create one.', 'pour créer un compte.', 'pou kreye yon kont.')}</p>
+    </div>}
     {profile ? <div className="flex flex-wrap items-center gap-2">
       <img src={profile.imageUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
       <strong className="min-w-0 break-words text-ink">{profile.name}</strong>
