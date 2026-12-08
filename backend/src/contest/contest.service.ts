@@ -125,16 +125,9 @@ export class ContestService {
     return this.settingsRepo.manager.transaction(async manager => {
       await this.getSettings(manager);
       const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
-      if (settings.targetPoints == null) {
-        const leader = await manager.find(Contestant, { order: { points: 'DESC' }, take: 1 });
-        if (targetPoints <= (leader[0]?.points ?? 0)) throw new BadRequestException('Target must exceed existing scores.');
-        if (prizeCents < 10000) throw new BadRequestException('Cannot reduce the existing promised prize.');
-        settings.targetPoints = targetPoints;
-        settings.prizeCents = prizeCents;
-      } else {
-        settings.nextTargetPoints = targetPoints;
-        settings.nextPrizeCents = prizeCents;
-      }
+      // Saving settings never changes the rules or scores of an ongoing round.
+      settings.nextTargetPoints = targetPoints;
+      settings.nextPrizeCents = prizeCents;
       return manager.save(settings);
     });
   }
@@ -413,26 +406,27 @@ export class ContestService {
   // that's ending, then resets scores and clears questions and attempts so a
   // fresh contest can start. Past monthly winners are kept as history.
   async resetContest(): Promise<void> {
-    const settings = await this.getSettings();
-    if (settings.targetPoints != null) throw new ForbiddenException('Configured competitions reset automatically.');
-
-    const [leader] = await this.contestantsRepo.find({ order: { points: 'DESC', createdAt: 'ASC' }, take: 1 });
-    if (leader && leader.points > 0) {
-      await this.monthlyWinnersRepo.save(
-        this.monthlyWinnersRepo.create({
-          periodMonth: settings.currentPeriodMonth,
-          contestantName: leader.name,
-          contestantImageUrl: leader.imageUrl,
-          points: leader.points,
-        }),
-      );
-    }
-
-    await this.attemptsRepo.createQueryBuilder().delete().execute();
-    await this.questionsRepo.createQueryBuilder().delete().execute();
-    await this.contestantsRepo.createQueryBuilder().update().set({ points: 0 }).execute();
-
-    settings.currentPeriodMonth = currentPeriodMonth();
-    await this.settingsRepo.save(settings);
+    await this.settingsRepo.manager.transaction(async manager => {
+      await this.getSettings(manager);
+      const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      if (settings.targetPoints != null || !this.isPeriodEnded(settings)) {
+        throw new ForbiddenException('An ongoing competition cannot be reset.');
+      }
+      const [leader] = await manager.find(Contestant, { order: { points: 'DESC', createdAt: 'ASC' }, take: 1 });
+      if (leader && leader.points > 0) {
+        const existing = await manager.findOne(MonthlyWinner, { where: { periodMonth: settings.currentPeriodMonth, contestantName: leader.name, points: leader.points } });
+        if (!existing) await manager.save(manager.create(MonthlyWinner, {
+          periodMonth: settings.currentPeriodMonth, contestantName: leader.name,
+          contestantImageUrl: leader.imageUrl, points: leader.points, prizeCents: 10000,
+        }));
+      }
+      await manager.getRepository(Contestant).createQueryBuilder().update().set({ points: 0 }).execute();
+      settings.currentPeriodMonth = currentPeriodMonth();
+      settings.targetPoints = settings.nextTargetPoints;
+      settings.prizeCents = settings.nextPrizeCents;
+      settings.nextTargetPoints = null;
+      settings.nextPrizeCents = null;
+      await manager.save(settings);
+    });
   }
 }
