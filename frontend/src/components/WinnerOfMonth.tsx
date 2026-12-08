@@ -211,6 +211,14 @@ export default function WinnerOfMonth() {
             </div>
 
       </div>}
+      {configured && !periodEnded && <section className="mt-4 rounded-xl border border-amber bg-amber/10 p-4 text-center" aria-live="polite">
+        <h4 className="font-bold text-ink">{language === 'ht' ? 'Konpetisyon aktyèl la' : language === 'fr' ? 'Concours en cours' : 'Current competition'}</h4>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-lg bg-surface p-2"><p className="text-xs text-ink/70">{language === 'ht' ? 'Objektif' : language === 'fr' ? 'Objectif' : 'Target'}</p><p className="text-2xl font-extrabold text-ink">{goal.toLocaleString(locale)}</p><p className="text-xs text-ink/70">{language === 'ht' ? 'pwen' : 'points'}</p></div>
+          <div className="rounded-lg bg-surface p-2"><p className="text-xs text-ink/70">{language === 'ht' ? 'Pri pou genyen' : language === 'fr' ? 'Prix à gagner' : 'Prize to win'}</p><p className="text-2xl font-extrabold text-amber-700 dark:text-amber">{money(prizeCents)}</p></div>
+        </div>
+        <p className="mt-3 text-sm text-ink">{language === 'ht' ? 'Premye moun ki rive nan objektif la genyen!' : language === 'fr' ? 'Le premier à atteindre cet objectif gagne !' : 'First to reach the target wins!'}</p>
+      </section>}
       <div className="mt-4">
         <div className="bg-chalk border border-line rounded-sm p-3">
           {periodEnded ? (
@@ -291,7 +299,7 @@ export default function WinnerOfMonth() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm text-ink truncate">{c.name}{isLeader ? ' 👑' : ''}</span>
                         <span className="text-xs font-mono text-ink/50 flex-shrink-0">
-                          {t('pts', { points: c.points })}
+                          {configured ? c.points + ' / ' + goal : t('pts', { points: c.points })}
                         </span>
                       </div>
                       <div className="mt-1 h-1.5 bg-line rounded-full overflow-hidden">
