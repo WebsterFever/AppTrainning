@@ -1,6 +1,6 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, EntityManager } from 'typeorm';
 import { Contestant } from './contestant.entity';
 import { DailyQuestion } from './daily-question.entity';
 import { QuestionAttempt } from './question-attempt.entity';
@@ -74,6 +74,8 @@ function daysInPeriod(periodMonth: string): number {
 
 export interface LeaderboardResult {
   goal: number;
+  prizeCents: number;
+  configured: boolean;
   periodEnded: boolean;
   monthWinner?: { name: string; imageUrl: string; points: number };
   contestants: Contestant[];
@@ -97,17 +99,44 @@ export class ContestService {
   // Creates the settings row on first-ever use. Does NOT auto-roll the
   // period — once a month ends, the contest stays closed until an admin
   // explicitly resets it (see resetContest()).
-  private async getSettings(): Promise<ContestSettings> {
-    let settings = await this.settingsRepo.findOne({ where: { id: 1 } });
+  private async getSettings(manager?: EntityManager): Promise<ContestSettings> {
+    const repo = manager ? manager.getRepository(ContestSettings) : this.settingsRepo;
+    let settings = await repo.findOne({ where: { id: 1 } });
     if (!settings) {
-      settings = this.settingsRepo.create({ id: 1, currentPeriodMonth: currentPeriodMonth() });
-      await this.settingsRepo.save(settings);
+      await repo.createQueryBuilder().insert().values({ id: 1, currentPeriodMonth: currentPeriodMonth() }).orIgnore().execute();
+      settings = await repo.findOneByOrFail({ id: 1 });
     }
     return settings;
   }
 
   private isPeriodEnded(settings: ContestSettings): boolean {
-    return settings.currentPeriodMonth !== currentPeriodMonth();
+    return settings.targetPoints == null && settings.currentPeriodMonth !== currentPeriodMonth();
+  }
+
+  async readConfiguration() {
+    return this.getSettings();
+  }
+
+  async saveConfiguration(targetPoints: number, prizeCents: number) {
+    if (!Number.isSafeInteger(targetPoints) || targetPoints < 10 || targetPoints > 1000000 ||
+        !Number.isSafeInteger(prizeCents) || prizeCents < 1 || prizeCents > 100000000) {
+      throw new BadRequestException('Invalid target points or prize amount.');
+    }
+    return this.settingsRepo.manager.transaction(async manager => {
+      await this.getSettings(manager);
+      const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      if (settings.targetPoints == null) {
+        const leader = await manager.find(Contestant, { order: { points: 'DESC' }, take: 1 });
+        if (targetPoints <= (leader[0]?.points ?? 0)) throw new BadRequestException('Target must exceed existing scores.');
+        if (prizeCents < 10000) throw new BadRequestException('Cannot reduce the existing promised prize.');
+        settings.targetPoints = targetPoints;
+        settings.prizeCents = prizeCents;
+      } else {
+        settings.nextTargetPoints = targetPoints;
+        settings.nextPrizeCents = prizeCents;
+      }
+      return manager.save(settings);
+    });
   }
 
   async subscribe(dto: SubscribeContestantDto): Promise<Contestant> {
@@ -142,10 +171,12 @@ export class ContestService {
     const attempts = await this.attemptsRepo.find({ select: { contestantId: true } });
     const activeIds = new Set(attempts.map(a => a.contestantId));
     return {
-      goal: daysInPeriod(settings.currentPeriodMonth) * FIRST_CORRECT_POINTS,
+      goal: settings.targetPoints ?? daysInPeriod(settings.currentPeriodMonth) * FIRST_CORRECT_POINTS,
+      prizeCents: settings.prizeCents ?? 10000,
+      configured: settings.targetPoints != null,
       periodEnded,
       monthWinner,
-      contestants: contestants.filter(c => activeIds.has(c.id)),
+      contestants: contestants.filter(c => settings.targetPoints != null ? c.points > 0 : activeIds.has(c.id)),
     };
   }
 
@@ -172,20 +203,25 @@ export class ContestService {
   }
 
   async submitAnswer(dto: SubmitAnswerDto, contestantId: string): Promise<{ correct: boolean; won: boolean; points: number }> {
-    const settings = await this.getSettings();
+    return this.settingsRepo.manager.transaction(async manager => {
+    await this.getSettings(manager);
+    const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+    const contestantsRepo = manager.getRepository(Contestant);
+    const questionsRepo = manager.getRepository(DailyQuestion);
+    const attemptsRepo = manager.getRepository(QuestionAttempt);
     if (this.isPeriodEnded(settings)) throw new ForbiddenException(CLOSED_MESSAGE);
 
-    const contestant = await this.contestantsRepo.findOne({ where: { id: contestantId } });
+    const contestant = await contestantsRepo.findOne({ where: { id: contestantId } });
     if (!contestant) {
       throw new NotFoundException('Subscribe to the contest before answering.');
     }
 
-    const question = await this.getLatestQuestion();
+    const question = await this.getLatestQuestion(manager);
     if (!question) {
       throw new NotFoundException("There's no active question right now.");
     }
 
-    const existingAttempt = await this.attemptsRepo.findOne({
+    const existingAttempt = await attemptsRepo.findOne({
       where: { questionId: question.id, contestantId: contestant.id },
     });
     if (existingAttempt) {
@@ -200,8 +236,8 @@ export class ContestService {
       .map(normalizeAnswer);
     const isCorrect = acceptedAnswers.includes(submitted);
 
-    await this.attemptsRepo.save(
-      this.attemptsRepo.create({
+    await attemptsRepo.save(
+      attemptsRepo.create({
         questionId: question.id,
         contestantId: contestant.id,
         submittedAnswer: dto.answer,
@@ -214,7 +250,7 @@ export class ContestService {
     }
 
     // Atomic race: only the first correct answer claims the question.
-    const result = await this.questionsRepo
+    const result = await questionsRepo
       .createQueryBuilder()
       .update()
       .set({
@@ -229,10 +265,24 @@ export class ContestService {
     const won = (result.affected ?? 0) > 0;
     if (won) {
       contestant.points += FIRST_CORRECT_POINTS;
-      await this.contestantsRepo.increment({ id: contestant.id }, 'points', FIRST_CORRECT_POINTS);
+      await contestantsRepo.increment({ id: contestant.id }, 'points', FIRST_CORRECT_POINTS);
+      if (settings.targetPoints != null && contestant.points >= settings.targetPoints) {
+        await manager.save(manager.create(MonthlyWinner, {
+          periodMonth: currentPeriodMonth(), contestantName: contestant.name,
+          contestantImageUrl: contestant.imageUrl, points: contestant.points,
+          prizeCents: settings.prizeCents,
+        }));
+        await contestantsRepo.createQueryBuilder().update().set({ points: 0 }).execute();
+        settings.targetPoints = settings.nextTargetPoints ?? settings.targetPoints;
+        settings.prizeCents = settings.nextPrizeCents ?? settings.prizeCents;
+        settings.nextTargetPoints = null;
+        settings.nextPrizeCents = null;
+        await manager.save(settings);
+      }
     }
 
     return { correct: true, won, points: contestant.points };
+    });
   }
 
   async getHistory(): Promise<MonthlyWinner[]> {
@@ -259,12 +309,12 @@ export class ContestService {
     }), ...history];
   }
 
-  private async getLatestQuestion(): Promise<DailyQuestion | null> {
+  private async getLatestQuestion(manager?: EntityManager): Promise<DailyQuestion | null> {
     const now = new Date();
     const day = newYorkParts(now);
     const today = noonNewYork(day.year, day.month, day.day);
     const start = now < today ? noonNewYork(day.year, day.month, day.day - 1) : today;
-    const [question] = await this.questionsRepo
+    const [question] = await (manager ? manager.getRepository(DailyQuestion) : this.questionsRepo)
       .createQueryBuilder('q')
       .where('COALESCE(q.scheduled_at, q.created_at) <= :now', { now })
       .andWhere('COALESCE(q.scheduled_at, q.created_at) >= :start', { start })
@@ -364,6 +414,7 @@ export class ContestService {
   // fresh contest can start. Past monthly winners are kept as history.
   async resetContest(): Promise<void> {
     const settings = await this.getSettings();
+    if (settings.targetPoints != null) throw new ForbiddenException('Configured competitions reset automatically.');
 
     const [leader] = await this.contestantsRepo.find({ order: { points: 'DESC', createdAt: 'ASC' }, take: 1 });
     if (leader && leader.points > 0) {
