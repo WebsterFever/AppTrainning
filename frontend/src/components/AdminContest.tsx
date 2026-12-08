@@ -28,9 +28,9 @@ function emptyForm(): Record<`subject${LangCode}` | `questionText${LangCode}` | 
 export default function AdminContest() {
   const { language } = useLanguage();
   const labels = {
-    en: ['Competition Settings','Target points','Prize amount ($)','Save Settings','Settings saved.','Changes after activation apply to the next competition.','Active competition'],
-    fr: ['Paramètres du concours','Objectif de points','Prix ($)','Enregistrer','Paramètres enregistrés.','Les modifications suivantes concernent le prochain concours.','Concours actif'],
-    ht: ['Paramèt konpetisyon','Objektif pwen','Montan pri ($)','Anrejistre paramèt','Paramèt yo anrejistre.','Lòt chanjman yo ap aplike nan pwochen konpetisyon an.','Konpetisyon aktif'],
+    en: ['Competition Settings','Target points','Prize amount ($)','Save Settings','Settings saved.','Changes apply immediately without resetting points. The prize cannot decrease and the target must exceed the leading score.','Active competition'],
+    fr: ['Paramètres du concours','Objectif de points','Prix ($)','Enregistrer','Paramètres enregistrés.','Les modifications sont immédiates, sans remise à zéro. Le prix ne peut pas diminuer et l’objectif doit dépasser le meilleur score.','Concours actif'],
+    ht: ['Paramèt konpetisyon','Objektif pwen','Montan pri ($)','Anrejistre paramèt','Paramèt yo anrejistre.','Chanjman yo aplike tousuit san efase pwen. Pri a pa ka diminye epi objektif la dwe depase pwen lidè a.','Konpetisyon aktif'],
   }[language];
   const [configuration, setConfiguration] = useState<import('../lib/api').CompetitionSettings | null>(null);
   const [target, setTarget] = useState('');
