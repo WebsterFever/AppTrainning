@@ -10,6 +10,16 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 export class AdminContestController {
   constructor(private readonly contestService: ContestService, private readonly auth: ParticipantAuthService) {}
 
+  @Get('settings')
+  settings() {
+    return this.contestService.readConfiguration();
+  }
+
+  @Patch('settings')
+  saveSettings(@Body('targetPoints') targetPoints: number, @Body('prizeCents') prizeCents: number) {
+    return this.contestService.saveConfiguration(targetPoints, prizeCents);
+  }
+
   @Post('questions')
   createQuestion(@Body() dto: CreateQuestionDto) {
     return this.contestService.createQuestion(dto);
