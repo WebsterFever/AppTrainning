@@ -13,7 +13,8 @@ export default function WinnerOfMonth() {
   const [configured, setConfigured] = useState(false);
   const [goal, setGoal] = useState(0);
   const [prizeCents, setPrizeCents] = useState(10000);
-  const money = (cents: number) => ', setPeriodEnded] = useState(false);
+  const money = (cents: number) => String.fromCharCode(36) + (cents / 100).toLocaleString(locale, { maximumFractionDigits: 2 });
+  const [periodEnded, setPeriodEnded] = useState(false);
   const [monthWinner, setMonthWinner] = useState<
     { name: string; imageUrl: string; points: number } | undefined
   >(undefined);
