@@ -125,9 +125,14 @@ export class ContestService {
     return this.settingsRepo.manager.transaction(async manager => {
       await this.getSettings(manager);
       const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
-      // Saving settings never changes the rules or scores of an ongoing round.
-      settings.nextTargetPoints = targetPoints;
-      settings.nextPrizeCents = prizeCents;
+      if (this.isPeriodEnded(settings)) throw new ForbiddenException('Finish the closed round before changing its rules.');
+      const [leader] = await manager.find(Contestant, { order: { points: 'DESC' }, take: 1 });
+      if (targetPoints <= (leader?.points ?? 0)) throw new BadRequestException('Target must exceed the current leading score.');
+      if (prizeCents < (settings.prizeCents ?? 10000)) throw new BadRequestException('Cannot reduce the promised prize during an active competition.');
+      settings.targetPoints = targetPoints;
+      settings.prizeCents = prizeCents;
+      settings.nextTargetPoints = null;
+      settings.nextPrizeCents = null;
       return manager.save(settings);
     });
   }
