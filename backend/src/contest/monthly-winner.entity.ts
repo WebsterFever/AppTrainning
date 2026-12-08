@@ -20,4 +20,7 @@ export class MonthlyWinner {
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
+
+  @Column({ name: 'prize_cents', type: 'integer', nullable: true })
+  prizeCents: number | null;
 }
