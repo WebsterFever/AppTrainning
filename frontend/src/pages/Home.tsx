@@ -19,15 +19,9 @@ const HERO_IMAGE = {
   ALT: 'Modern technology and software development',
 } as const;
 
-const COMPETITION_DETAILS = {
-  PRIZE_AMOUNT: 100,
-  CURRENCY: 'USD',
-} as const;
 
-// Helper functions
-const calculateTotalRegistrations = (classes: ClassItem[]): number => {
-  return classes.reduce((total, classItem) => total + classItem.registrationCount, 0);
-};
+const calculateTotalRegistrations = (classes: ClassItem[]): number =>
+  classes.reduce((total, classItem) => total + classItem.registrationCount, 0);
 
 // Sub-components
 const HeroBadge: React.FC = () => {
@@ -98,8 +92,8 @@ const WinnerCard: React.FC<{ winner: MonthlyWinnerEntry }> = ({ winner }) => {
       <p className="mt-1 font-mono text-xs text-ink/60">{monthLabel}</p>
       <div className="mt-4 rounded-xl bg-amber px-4 py-3 text-midnight">
         <strong className="block text-xl">{t('pts', { points: winner.points })}</strong>
-        <span className="block text-2xl font-semibold">$100</span>
-        <span className="text-xs">{t('winnerOfTheMonth')}</span>
+        <span className="block text-2xl font-semibold">${((winner.prizeCents ?? 10000) / 100).toLocaleString(locale)}</span>
+        <span className="text-xs">{winner.prizeCents != null ? (language === 'ht' ? 'Gayan' : language === 'fr' ? 'Gagnant' : 'Winner') : t('winnerOfTheMonth')}</span>
       </div>
     </div>
   );
@@ -142,15 +136,19 @@ const SchoolShowcase: React.FC = () => {
 };
 
 const CompetitionSection: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const [competition, setCompetition] = useState<import('../lib/api').Leaderboard | null>(null);
+  const amount = (competition?.prizeCents ?? 10000) / 100;
+  const title = language === 'ht' ? 'Konpetisyon' : language === 'fr' ? 'Concours' : 'Competition';
   const [winner, setWinner] = useState<MonthlyWinnerEntry | null>(null);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
     const refresh = async () => {
       try {
-        const history = await api.getContestHistory();
+        const [history, leaderboard] = await Promise.all([api.getContestHistory(), api.getLeaderboard()]);
         if (!active) return;
+        setCompetition(leaderboard);
         setWinner([...history].sort((a, b) => b.periodMonth.localeCompare(a.periodMonth) || b.createdAt.localeCompare(a.createdAt))[0] ?? null);
         setLoaded(true);
       } catch (error) {
@@ -167,15 +165,15 @@ const CompetitionSection: React.FC = () => {
     <div className="relative flex h-full flex-col">
       <div>
         <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber sm:text-xs">
-          {t('monthlyCompetition', { amount: COMPETITION_DETAILS.PRIZE_AMOUNT })}
+          {competition?.configured ? title + ' · ' + String.fromCharCode(36) + amount : t('monthlyCompetition', { amount })}
         </p>
 
         <h2 className="mt-3 max-w-3xl font-display text-3xl leading-[1.05] text-ink sm:text-4xl md:text-5xl">
-          {t('winnerOfTheMonth')}
+          {competition?.configured ? title : t('winnerOfTheMonth')}
         </h2>
 
         <p className="mt-4 max-w-2xl text-sm leading-7 text-ink/60 sm:text-base">
-          {t('competitionBody', { amount: COMPETITION_DETAILS.PRIZE_AMOUNT })}
+          {competition?.configured ? (language === 'ht' ? `Premye moun ki rive nan ${competition.goal} pwen genyen ${amount}.` : language === 'fr' ? `Le premier à atteindre ${competition.goal} points gagne ${amount}.` : `First to reach ${competition.goal} points wins ${amount}.`) : t('competitionBody', { amount })}
         </p>
       </div>
 

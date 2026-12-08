@@ -8,4 +8,16 @@ export class ContestSettings {
 
   @Column({ name: 'current_period_month' })
   currentPeriodMonth: string; // "YYYY-MM"
+
+  @Column({ name: 'target_points', type: 'integer', nullable: true })
+  targetPoints: number | null;
+
+  @Column({ name: 'prize_cents', type: 'integer', nullable: true })
+  prizeCents: number | null;
+
+  @Column({ name: 'next_target_points', type: 'integer', nullable: true })
+  nextTargetPoints: number | null;
+
+  @Column({ name: 'next_prize_cents', type: 'integer', nullable: true })
+  nextPrizeCents: number | null;
 }

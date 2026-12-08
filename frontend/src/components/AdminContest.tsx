@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AdminContestant, AdminQuestion, api } from '../lib/api';
+import { useLanguage } from '../lib/i18n';
 import ConfirmDialog from './ConfirmDialog';
 
 const LANGS = [
@@ -25,6 +26,36 @@ function emptyForm(): Record<`subject${LangCode}` | `questionText${LangCode}` | 
 }
 
 export default function AdminContest() {
+  const { language } = useLanguage();
+  const labels = {
+    en: ['Competition Settings','Target points','Prize amount ($)','Save Settings','Settings saved.','Changes apply immediately without resetting points. The prize cannot decrease and the target must exceed the leading score.','Active competition'],
+    fr: ['Paramètres du concours','Objectif de points','Prix ($)','Enregistrer','Paramètres enregistrés.','Les modifications sont immédiates, sans remise à zéro. Le prix ne peut pas diminuer et l’objectif doit dépasser le meilleur score.','Concours actif'],
+    ht: ['Paramèt konpetisyon','Objektif pwen','Montan pri ($)','Anrejistre paramèt','Paramèt yo anrejistre.','Chanjman yo aplike tousuit san efase pwen. Pri a pa ka diminye epi objektif la dwe depase pwen lidè a.','Konpetisyon aktif'],
+  }[language];
+  const [configuration, setConfiguration] = useState<import('../lib/api').CompetitionSettings | null>(null);
+  const [target, setTarget] = useState('');
+  const [prize, setPrize] = useState('');
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsNotice, setSettingsNotice] = useState('');
+  const [settingsError, setSettingsError] = useState('');
+  useEffect(() => {
+    api.getCompetitionSettings().then(c => {
+      setConfiguration(c);
+      setTarget(String(c.nextTargetPoints ?? c.targetPoints ?? ''));
+      const cents = c.nextPrizeCents ?? c.prizeCents;
+      setPrize(cents == null ? '' : String(cents / 100));
+    }).catch(e => setSettingsError(e.message));
+  }, []);
+  const saveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsBusy(true); setSettingsNotice(''); setSettingsError('');
+    try {
+      setConfiguration(await api.saveCompetitionSettings(Number(target), Math.round(Number(prize) * 100)));
+      setSettingsNotice(labels[4]);
+      await load();
+    } catch (e) { setSettingsError(e instanceof Error ? e.message : 'Save failed'); }
+    finally { setSettingsBusy(false); }
+  };
   const [contestPanel, setContestPanel] = useState<string | null>(null);
   const panelButton = (id: string, label: string) => (
     <button type="button" aria-expanded={contestPanel === id}
@@ -167,18 +198,30 @@ export default function AdminContest() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-10 sm:pb-14">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-display text-xl text-ink">Winner of the Month</h2>
+        <h2 className="font-display text-xl text-ink">{configuration?.targetPoints != null ? labels[6] : "Winner of the Month"}</h2>
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono text-ink/50">
             {contestants.length} contestants · {questions.length} questions
           </span>
-          <button onClick={() => setPendingReset(true)} className="btn-danger-outline text-xs px-2 py-1">
+          {configuration && configuration.targetPoints == null && <button onClick={() => setPendingReset(true)} className="btn-danger-outline text-xs px-2 py-1">
             Reset contest
-          </button>
+          </button>}
         </div>
       </div>
 
       <div className="space-y-4">
+        <form onSubmit={saveSettings} className="rounded-xl border border-amber/50 bg-surface p-4 space-y-3">
+          <h3 className="font-display text-lg text-ink">{labels[0]}</h3>
+          <p className="text-xs text-ink/70">{labels[5]}</p>
+          {configuration?.targetPoints != null && <p className="text-sm text-ink">{labels[6]}: {configuration.targetPoints} · ${(configuration.prizeCents ?? 0) / 100}</p>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm text-ink">{labels[1]}<input className="input w-full" type="number" min="10" max="1000000" step="1" required value={target} onChange={e => setTarget(e.target.value)} /></label>
+            <label className="text-sm text-ink">{labels[2]}<input className="input w-full" type="number" min="0.01" max="1000000" step="0.01" required value={prize} onChange={e => setPrize(e.target.value)} /></label>
+          </div>
+          <button className="btn-primary" disabled={settingsBusy || !configuration}>{labels[3]}</button>
+          {settingsNotice && <p role="status" className="text-sm text-ink">{settingsNotice}</p>}
+          {settingsError && <p role="alert" className="text-sm text-red-600">{settingsError}</p>}
+        </form>
         {panelButton('question', editingId ? 'Edit daily question' : 'Add to daily queue')}
         {contestPanel === 'question' && <div className="max-w-2xl">
         {periodEnded ? (

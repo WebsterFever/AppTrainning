@@ -294,6 +294,8 @@ export interface ContestantEntry {
 }
 
 export interface Leaderboard {
+  prizeCents: number;
+  configured: boolean;
   goal: number;
   periodEnded: boolean;
   monthWinner?: { name: string; imageUrl: string; points: number };
@@ -309,6 +311,7 @@ export interface CurrentQuestion {
 }
 
 export interface MonthlyWinnerEntry {
+  prizeCents?: number | null;
   id: string;
   periodMonth: string;
   contestantName: string;
@@ -978,6 +981,11 @@ export const api = {
   getContestHistory: () =>
     fetch(`${BASE_URL}/contest/history`).then((r) => handle<MonthlyWinnerEntry[]>(r)),
 
+  getCompetitionSettings: () =>
+    fetch(`${BASE_URL}/admin/contest/settings`, { headers: authHeader() }).then(r => handle<CompetitionSettings>(r)),
+  saveCompetitionSettings: (targetPoints: number, prizeCents: number) =>
+    fetch(`${BASE_URL}/admin/contest/settings`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...authHeader() }, body: JSON.stringify({ targetPoints, prizeCents }) }).then(r => handle<CompetitionSettings>(r)),
+
   createContestQuestion: (input: CreateQuestionInput) =>
     fetch(`${BASE_URL}/admin/contest/questions`, {
       method: 'POST',
@@ -1021,3 +1029,5 @@ export const api = {
 };
 
 export { BASE_URL };
+
+export interface CompetitionSettings { targetPoints: number | null; prizeCents: number | null; nextTargetPoints: number | null; nextPrizeCents: number | null; }

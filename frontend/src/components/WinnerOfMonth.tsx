@@ -10,6 +10,10 @@ const ATTEMPTED_KEY = 'classboard_contest_attempted_question';
 export default function WinnerOfMonth() {
   const { language, t } = useLanguage();
   const locale = localeFor(language);
+  const [configured, setConfigured] = useState(false);
+  const [goal, setGoal] = useState(0);
+  const [prizeCents, setPrizeCents] = useState(10000);
+  const money = (cents: number) => String.fromCharCode(36) + (cents / 100).toLocaleString(locale, { maximumFractionDigits: 2 });
   const [periodEnded, setPeriodEnded] = useState(false);
   const [monthWinner, setMonthWinner] = useState<
     { name: string; imageUrl: string; points: number } | undefined
@@ -45,6 +49,9 @@ export default function WinnerOfMonth() {
       .getLeaderboard()
       .then((data) => {
         setPeriodEnded(data.periodEnded);
+        setConfigured(data.configured);
+        setGoal(data.goal);
+        setPrizeCents(data.prizeCents ?? 10000);
         setMonthWinner(data.monthWinner);
         setContestants(data.contestants.filter((contestant) => contestant.points > 0));
       })
@@ -83,10 +90,6 @@ export default function WinnerOfMonth() {
   }, [language]);
 
   const leaderPoints = contestants.reduce((max, c) => Math.max(max, c.points), 0);
-  const monthParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric' }).formatToParts(now);
-  const contestYear = Number(monthParts.find(p => p.type === 'year')?.value);
-  const contestMonth = Number(monthParts.find(p => p.type === 'month')?.value);
-  const monthlyMaximum = new Date(Date.UTC(contestYear, contestMonth, 0)).getUTCDate() * 10;
   const nextQuestionTime = getNextQuestionTime(now);
   const remaining = Math.max(0, Math.ceil((nextQuestionTime.getTime() - now.getTime()) / 1000));
   const countdown = (next: boolean) => (
@@ -145,6 +148,8 @@ export default function WinnerOfMonth() {
       markAttempted();
       setAnswerResult(describeResult(res));
       loadLeaderboard();
+      refreshHistory();
+      api.getContestProfile().then(setIdentity).catch(() => {});
     } catch (err) {
       const message = err instanceof Error ? err.message : t('couldNotSubmitAnswer');
       if (message.includes('Subscribe to the contest') || message.includes('Session expired') || message.includes('Please log in')) {
@@ -169,10 +174,10 @@ export default function WinnerOfMonth() {
   return (
     <div className="bg-surface border border-line rounded-xl p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-lg text-ink">{t('winnerOfMonth')}</h3>
-        <span className="badge bg-amber text-midnight">$100</span>
+        <h3 className="font-display text-lg text-ink">{configured ? (language === 'ht' ? 'Konpetisyon' : language === 'fr' ? 'Concours' : 'Competition') : t('winnerOfMonth')}</h3>
+        <span className="badge bg-amber text-midnight">{money(prizeCents)}</span>
       </div>
-      <p className="text-xs text-ink/60 mt-1">{t('contestIntro')}</p>
+      <p className="text-xs text-ink/60 mt-1">{configured ? (language === 'ht' ? `Premye moun ki rive nan ${goal} pwen genyen. Premye bon repons chak jou: 10 pwen.` : language === 'fr' ? `Le premier à atteindre ${goal} points gagne. Première bonne réponse chaque jour : 10 points.` : `First to reach ${goal} points wins. First correct answer each day: 10 points.`) : t('contestIntro')}</p>
       {celebratedWinner && <div className="mt-4">
             <div className={celebratedWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
               {celebratedWinner ? (
@@ -197,7 +202,7 @@ export default function WinnerOfMonth() {
                     <span aria-hidden="true">🔥 </span><strong className="text-xl">{celebratedWinner.name}</strong>
                     {language === 'ht' ? ` genyen ak ${celebratedWinner.points} pwen!` : language === 'fr' ? ` a gagné avec ${celebratedWinner.points} points !` : ` won with ${celebratedWinner.points} points!`}<span aria-hidden="true"> 🎉</span>
                   </p>
-                  <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">$100</span>
+                  <span className="mt-3 inline-block rounded-full bg-amber px-5 py-1.5 text-lg font-bold text-midnight">{money(periodEnded && monthWinner ? 10000 : latestWinner?.prizeCents ?? 10000)}</span>
                 </>
               ) : (
                 <p className="text-sm text-ink mt-1">{t('contestEndedNoWinner')}</p>
@@ -264,7 +269,7 @@ export default function WinnerOfMonth() {
         ) : (
           <div className="space-y-2">
             {contestants.map((c, i) => {
-              const pct = monthlyMaximum > 0 ? Math.min(100, (c.points / monthlyMaximum) * 100) : 0;
+              const pct = goal > 0 ? Math.min(100, (c.points / goal) * 100) : 0;
               const isLeader = leaderPoints > 0 && i === 0;
               const isExpanded = expandedId === c.id;
               return (
@@ -337,7 +342,7 @@ export default function WinnerOfMonth() {
                 />
                 <span className="flex-1 truncate">{h.contestantName}</span>
                 <span className="font-mono">{h.periodMonth}</span>
-                <span className="font-mono">{t('pts', { points: h.points })}</span>
+                <span className="font-mono">{t('pts', { points: h.points })}</span><span>{money(h.prizeCents ?? 10000)}</span>
               </div>
             ))
           )}
