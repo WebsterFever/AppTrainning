@@ -20,6 +20,9 @@ const HERO_IMAGE = {
 } as const;
 
 
+const calculateTotalRegistrations = (classes: ClassItem[]): number =>
+  classes.reduce((total, classItem) => total + classItem.registrationCount, 0);
+
 // Sub-components
 const HeroBadge: React.FC = () => {
   const { t } = useLanguage();
