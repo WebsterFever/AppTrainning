@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { api, participantToken, contestIdentity, type ParticipantProfile, type ParticipantSession } from '../lib/api';
 import { useLanguage } from '../lib/i18n';
 
-type Mode = 'login' | 'register' | 'edit';
+type Mode = 'login' | 'register' | 'edit' | 'closed';
 export default function ParticipantAccount({ profile, onChange }: { profile: ParticipantProfile | null; onChange: (p: ParticipantProfile | null) => void }) {
   const { language } = useLanguage();
   const tr = (en: string, fr: string, ht: string) => language === 'fr' ? fr : language === 'ht' ? ht : en;
-  const [mode, setMode] = useState<Mode>('register');
+  const [mode, setMode] = useState<Mode>('closed');
   const [email, setEmail] = useState(() => contestIdentity.get()?.email ?? '');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -20,7 +20,7 @@ export default function ParticipantAccount({ profile, onChange }: { profile: Par
   const switchMode = (next: Mode) => { setMode(next); setError(''); setPassword(''); setConfirm(''); setCurrent(''); setFile(null); };
   const accept = (session: ParticipantSession) => { participantToken.set(session.token); contestIdentity.clear(); onChange(session.participant); switchMode('login'); };
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setError('');
+    e.preventDefault(); if (mode === 'closed') return; setBusy(true); setError('');
     try {
       if (mode === 'login') {
         const result = await api.loginContest(email, password);
@@ -42,7 +42,7 @@ export default function ParticipantAccount({ profile, onChange }: { profile: Par
   const logout = async () => {
     setBusy(true);
     try { await api.logoutContest(); } catch { /* clear local session even if expired */ }
-    finally { participantToken.clear(); contestIdentity.clear(); onChange(null); switchMode('login'); setBusy(false); }
+    finally { participantToken.clear(); contestIdentity.clear(); onChange(null); switchMode('closed'); setBusy(false); }
   };
   return <section className="mt-4 space-y-4">
     {profile ? <div className="flex flex-wrap items-center gap-2">
@@ -51,10 +51,10 @@ export default function ParticipantAccount({ profile, onChange }: { profile: Par
       <button type="button" disabled={busy} className="btn-outline text-xs" onClick={() => switchMode(mode === 'edit' ? 'login' : 'edit')}>{tr('Edit profile','Modifier le profil','Modifye pwofil')}</button>
       <button type="button" disabled={busy} className="btn-outline text-xs" onClick={logout}>{tr('Logout','Déconnexion','Dekonekte')}</button>
     </div> : <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface p-1.5">
-      <button type="button" disabled={busy} className={`w-full rounded-lg py-3 text-sm font-semibold transition-colors ${mode === 'login' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchMode('login')}>{tr('Login','Connexion','Konekte')}</button>
-      <button type="button" disabled={busy} className={`w-full rounded-lg py-3 text-sm font-semibold transition-colors ${mode === 'register' ? 'btn-primary' : 'btn-outline'}`} onClick={() => switchMode('register')}>{tr('Register','Inscription','Enskri')}</button>
+      <button type="button" disabled={busy} className={`w-full rounded-lg py-3 text-sm font-semibold transition-colors ${mode === 'login' ? 'btn-primary' : 'btn-outline'}`} aria-expanded={mode === 'login'} onClick={() => switchMode(mode === 'login' ? 'closed' : 'login')}>{tr('Login','Connexion','Konekte')} <span aria-hidden="true">{mode === 'login' ? '⌃' : '⌄'}</span></button>
+      <button type="button" disabled={busy} className={`w-full rounded-lg py-3 text-sm font-semibold transition-colors ${mode === 'register' ? 'btn-primary' : 'btn-outline'}`} aria-expanded={mode === 'register'} onClick={() => switchMode(mode === 'register' ? 'closed' : 'register')}>{tr('Register','Inscription','Enskri')} <span aria-hidden="true">{mode === 'register' ? '⌃' : '⌄'}</span></button>
     </div>}
-    {(!profile || mode === 'edit') && <form onSubmit={submit} className="space-y-3">
+    {((!profile && (mode === 'login' || mode === 'register')) || (profile && mode === 'edit')) && <form onSubmit={submit} className="space-y-3">
       {(mode === 'register' || mode === 'edit') && <><label className="block text-xs text-ink">{tr('Full name','Nom complet','Non konplè')}<input required className="input w-full rounded-md text-sm py-3" value={name} onChange={e => setName(e.target.value)} /></label>
       <label className="block text-xs text-ink">{tr('Phone number','Téléphone','Nimewo telefòn')}<input required type="tel" className="input w-full rounded-md text-sm py-3" value={phone} onChange={e => setPhone(e.target.value)} /></label>
       <label className="block text-xs text-ink">{tr('Profile picture','Photo de profil','Foto pwofil')}<input required={mode === 'register'} type="file" accept="image/*" className="input w-full rounded-md text-sm py-3" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label></>}
