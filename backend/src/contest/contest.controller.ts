@@ -43,9 +43,11 @@ export class ContestController {
 
   @Get('leaderboard')
   async leaderboard() {
-    const { goal, periodEnded, monthWinner, contestants } = await this.contestService.getLeaderboard();
+    const { goal, prizeCents, configured, periodEnded, monthWinner, contestants } = await this.contestService.getLeaderboard();
     return {
       goal,
+      prizeCents,
+      configured,
       periodEnded,
       monthWinner,
       contestants: contestants.map((c) => ({
