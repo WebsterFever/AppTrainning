@@ -64,6 +64,7 @@ export default function AdminContest() {
       {label}<span aria-hidden="true" className="text-amber">{contestPanel === id ? '−' : '+'}</span>
     </button>
   );
+  const [pointValue, setPointValue] = useState('10');
   const [form, setForm] = useState(emptyForm());
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -117,18 +118,20 @@ export default function AdminContest() {
   const setField = (key: keyof ReturnType<typeof emptyForm>, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
 
+  const editingQuestion = questions.find(q => q.id === editingId);
+  const pointsLocked = !!editingId && (!editingQuestion?.scheduledAt || new Date(editingQuestion.scheduledAt).getTime() <= Date.now());
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     try {
       if (editingId) {
-        await api.updateContestQuestion(editingId, form);
+        await api.updateContestQuestion(editingId, { ...form, ...(pointsLocked ? {} : { pointValue: Number(pointValue) }) });
       } else {
-        await api.createContestQuestion(form);
+        await api.createContestQuestion({ ...form, pointValue: Number(pointValue) });
       }
       setEditingId(null);
-      setForm(emptyForm());
+      setForm(emptyForm()); setPointValue('10');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to post question');
@@ -139,6 +142,7 @@ export default function AdminContest() {
 
   const beginEdit = (q: AdminQuestion) => {
     setEditingId(q.id);
+    setPointValue(String(q.pointValue ?? 10));
     setError('');
     setForm({
       subjectEn: q.subject, questionTextEn: q.questionText, correctAnswerEn: q.correctAnswer,
@@ -157,7 +161,7 @@ export default function AdminContest() {
       await api.deleteContestQuestion(deletingId);
       if (editingId === deletingId) {
         setEditingId(null);
-        setForm(emptyForm());
+        setForm(emptyForm()); setPointValue('10');
       }
       setDeletingId(null);
       await load();
@@ -253,6 +257,10 @@ export default function AdminContest() {
               it's one question that visitors see in whichever language they've selected.
             </p>
             <div className="space-y-4">
+              <label className="block text-sm text-ink">{language === 'ht' ? 'Valè kesyon an (pwen)' : language === 'fr' ? 'Valeur de la question (points)' : 'Question value (points)'}
+                <input className="input" type="number" min="1" max="2146483647" step="1" required disabled={pointsLocked} value={pointValue} onChange={e => setPointValue(e.target.value)} />
+                {pointsLocked && <span className="text-xs text-ink/60">{language === 'ht' ? 'Valè a bloke apre piblikasyon.' : language === 'fr' ? 'Valeur verrouillée après publication.' : 'Value locked after publication.'}</span>}
+              </label>
               {LANGS.map(({ code, label }) => (
                 <div key={code} className="border border-line rounded-sm p-3">
                   <p className="text-[11px] font-mono uppercase tracking-wide text-amber mb-2">
@@ -308,7 +316,7 @@ export default function AdminContest() {
               </button>
               {editingId && (
                 <button type="button" className="btn-outline w-full text-sm"
-                  onClick={() => { setEditingId(null); setForm(emptyForm()); setError(''); }}>
+                  onClick={() => { setEditingId(null); setForm(emptyForm()); setPointValue('10'); setError(''); }}>
                   Cancel editing
                 </button>
               )}
@@ -377,6 +385,7 @@ export default function AdminContest() {
                         <span className="text-ink/40"> · not yet answered</span>
                       )}
                     </p>
+                    <p className="text-sm font-bold text-amber">{(q.pointValue ?? 10) > 10 ? '🔥 ' : ''}{q.pointValue ?? 10} {language === 'ht' ? 'pwen' : 'points'}</p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" className="btn-outline text-xs px-3 py-1"
                         disabled={!!q.winnerName} title={q.winnerName ? 'Answered questions are locked' : 'Edit question'}
