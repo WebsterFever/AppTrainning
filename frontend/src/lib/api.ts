@@ -303,6 +303,7 @@ export interface Leaderboard {
 }
 
 export interface CurrentQuestion {
+  pointValue?: number;
   id: string;
   subject: string;
   questionText: string;
@@ -321,6 +322,7 @@ export interface MonthlyWinnerEntry {
 }
 
 export interface AdminQuestion {
+  pointValue?: number;
   id: string;
   scheduledAt?: string;
   subject: string;
@@ -338,6 +340,7 @@ export interface AdminQuestion {
 }
 
 export interface CreateQuestionInput {
+  pointValue?: number;
   subjectEn: string;
   questionTextEn: string;
   correctAnswerEn: string;
@@ -965,6 +968,8 @@ export const api = {
 
   getLeaderboard: () =>
     fetch(`${BASE_URL}/contest/leaderboard`).then((r) => handle<Leaderboard>(r)),
+
+  getUpcomingQuestion: () => fetch(`${BASE_URL}/contest/upcoming`, { cache: 'no-store' }).then(r => handle<{ scheduledAt: string; pointValue: number } | null>(r)),
 
   getCurrentQuestion: (language: string) =>
     fetch(`${BASE_URL}/contest/question?language=${encodeURIComponent(language)}`).then((r) =>
