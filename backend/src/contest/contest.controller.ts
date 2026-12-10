@@ -65,6 +65,11 @@ export class ContestController {
     return this.contestService.getCurrentQuestion(language ?? 'en');
   }
 
+  @Get('upcoming')
+  upcoming() {
+    return this.contestService.getUpcomingQuestion();
+  }
+
   @Post('answer')
   async answer(@Body() dto: SubmitAnswerDto, @Headers('authorization') header?: string) {
     const participant = await this.auth.authenticate(header);
