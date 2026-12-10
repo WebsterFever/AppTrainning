@@ -73,13 +73,15 @@ export default function WinnerOfMonth() {
 
   useEffect(() => {
     setAlreadyAttempted(!!question && localStorage.getItem(ATTEMPTED_KEY + ':' + identity?.id) === question.id);
-  }, [question, identity?.id]);
+  }, [question?.id, identity?.id]);
+
+  useEffect(() => { setAnswerResult(null); setAnswer(''); }, [question?.id]);
 
   // Tick the countdown every second, and periodically re-check for a newly
   // posted question so the widget updates without a manual page reload.
   useEffect(() => {
     let active = true;
-    const refresh = () => { api.getUpcomingQuestion().then(q => { if (active) setUpcoming(q); }).catch(() => {}); api.getCurrentQuestion(language).then(q => { if (active) setQuestion(q); }).catch(() => {}); loadLeaderboard().catch(() => {}); };
+    const refresh = () => { api.getUpcomingQuestion().then(q => { if (active) setUpcoming(q); }).catch(() => {}); api.getCurrentQuestion(language).then(q => { if (active) setQuestion(q); }).catch(() => {}); loadLeaderboard().catch(() => {}); refreshHistory(); };
     refresh();
     const bonusTimer = setInterval(refresh, 5000);
     const tickTimer = setInterval(() => setNow(new Date()), 1000);
