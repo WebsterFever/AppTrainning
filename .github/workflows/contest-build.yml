@@ -2,7 +2,7 @@ name: Competition build verification
 on:
   pull_request:
   push:
-    branches: [feature/configurable-contest]
+    branches: [feature/configurable-contest, feature/bonus-question]
 jobs:
   build:
     runs-on: ubuntu-latest
