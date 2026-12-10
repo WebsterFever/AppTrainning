@@ -182,6 +182,7 @@ export class ContestService {
     id: string;
     subject: string;
     questionText: string;
+    pointValue: number;
     answered: boolean;
     winnerName?: string;
   } | null> {
@@ -195,9 +196,20 @@ export class ContestService {
       id: question.id,
       subject: localizedField(question, 'subject', language),
       questionText: localizedField(question, 'questionText', language),
+      pointValue: question.pointValue,
       answered: !!question.winnerContestantId,
       winnerName: question.winnerName,
     };
+  }
+
+  async getUpcomingQuestion() {
+    const question = await this.questionsRepo.createQueryBuilder('q').where('q.scheduled_at > :now', { now: new Date() }).orderBy('q.scheduled_at', 'ASC').addOrderBy('q.created_at', 'ASC').getOne();
+    return question ? { scheduledAt: question.scheduledAt, pointValue: question.pointValue } : null;
+  }
+
+  private validatePointValue(value: number): number {
+    if (!Number.isInteger(value) || value < 1 || value > 2146483647) throw new BadRequestException('Question value must be a positive whole number within the database range.');
+    return value;
   }
 
   async submitAnswer(dto: SubmitAnswerDto, contestantId: string): Promise<{ correct: boolean; won: boolean; points: number }> {
@@ -262,8 +274,8 @@ export class ContestService {
 
     const won = (result.affected ?? 0) > 0;
     if (won) {
-      contestant.points += FIRST_CORRECT_POINTS;
-      await contestantsRepo.increment({ id: contestant.id }, 'points', FIRST_CORRECT_POINTS);
+      contestant.points += question.pointValue;
+      await contestantsRepo.increment({ id: contestant.id }, 'points', question.pointValue);
       if (settings.targetPoints != null && contestant.points >= settings.targetPoints) {
         await manager.save(manager.create(MonthlyWinner, {
           periodMonth: currentPeriodMonth(), contestantName: contestant.name,
@@ -345,6 +357,7 @@ export class ContestService {
     }
     const question = this.questionsRepo.create({
       scheduledAt,
+      pointValue: this.validatePointValue(dto.pointValue ?? 10),
       subject: dto.subjectEn,
       questionText: dto.questionTextEn,
       correctAnswer: dto.correctAnswerEn,
@@ -376,8 +389,23 @@ export class ContestService {
       subjectFr: dto.subjectFr, questionTextFr: dto.questionTextFr, correctAnswerFr: dto.correctAnswerFr,
       subjectHt: dto.subjectHt, questionTextHt: dto.questionTextHt, correctAnswerHt: dto.correctAnswerHt,
     });
-    // Preserve the scheduled time; editing must not publish early or move slots.
-    return this.questionsRepo.save(question);
+    const pointValue = this.validatePointValue(dto.pointValue ?? question.pointValue);
+    if (pointValue !== question.pointValue) {
+      const result = await this.questionsRepo.createQueryBuilder().update().set({
+        subject: question.subject, questionText: question.questionText, correctAnswer: question.correctAnswer,
+        subjectFr: question.subjectFr, questionTextFr: question.questionTextFr, correctAnswerFr: question.correctAnswerFr,
+        subjectHt: question.subjectHt, questionTextHt: question.questionTextHt, correctAnswerHt: question.correctAnswerHt, pointValue,
+      }).where('id = :id AND scheduled_at > clock_timestamp() AND winner_contestant_id IS NULL', { id }).execute();
+      if (!result.affected) throw new ConflictException('Question value is locked after publication.');
+      return this.questionsRepo.findOneByOrFail({ id });
+    }
+    // Update text only, never overwrite a concurrently configured point value.
+    await this.questionsRepo.update(id, {
+      subject: question.subject, questionText: question.questionText, correctAnswer: question.correctAnswer,
+      subjectFr: question.subjectFr, questionTextFr: question.questionTextFr, correctAnswerFr: question.correctAnswerFr,
+      subjectHt: question.subjectHt, questionTextHt: question.questionTextHt, correctAnswerHt: question.correctAnswerHt,
+    });
+    return this.questionsRepo.findOneByOrFail({ id });
   }
 
   async deleteQuestion(id: string): Promise<void> {

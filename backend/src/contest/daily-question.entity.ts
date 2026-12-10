@@ -53,6 +53,9 @@ export class DailyQuestion {
   @Column({ name: 'scheduled_at', type: 'timestamptz', nullable: true })
   scheduledAt?: Date;
 
+  @Column({ name: 'point_value', type: 'integer', default: 10 })
+  pointValue: number;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

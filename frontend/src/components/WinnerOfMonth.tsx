@@ -21,6 +21,7 @@ export default function WinnerOfMonth() {
   const [contestants, setContestants] = useState<ContestantEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [identity, setIdentity] = useState<ParticipantProfile | null>(null);
+  const [upcoming, setUpcoming] = useState<{ scheduledAt: string; pointValue: number } | null>(null);
   const [question, setQuestion] = useState<CurrentQuestion | null>(null);
   const [alreadyAttempted, setAlreadyAttempted] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -72,11 +73,17 @@ export default function WinnerOfMonth() {
 
   useEffect(() => {
     setAlreadyAttempted(!!question && localStorage.getItem(ATTEMPTED_KEY + ':' + identity?.id) === question.id);
-  }, [question, identity?.id]);
+  }, [question?.id, identity?.id]);
+
+  useEffect(() => { setAnswerResult(null); setAnswer(''); }, [question?.id]);
 
   // Tick the countdown every second, and periodically re-check for a newly
   // posted question so the widget updates without a manual page reload.
   useEffect(() => {
+    let active = true;
+    const refresh = () => { api.getUpcomingQuestion().then(q => { if (active) setUpcoming(q); }).catch(() => {}); api.getCurrentQuestion(language).then(q => { if (active) setQuestion(q); }).catch(() => {}); loadLeaderboard().catch(() => {}); refreshHistory(); };
+    refresh();
+    const bonusTimer = setInterval(refresh, 5000);
     const tickTimer = setInterval(() => setNow(new Date()), 1000);
     const refreshTimer = setInterval(() => {
       api.getCurrentQuestion(language).then(setQuestion);
@@ -84,13 +91,16 @@ export default function WinnerOfMonth() {
       refreshHistory();
     }, 60000);
     return () => {
+      active = false;
+      clearInterval(bonusTimer);
       clearInterval(tickTimer);
       clearInterval(refreshTimer);
     };
   }, [language]);
 
   const leaderPoints = contestants.reduce((max, c) => Math.max(max, c.points), 0);
-  const nextQuestionTime = getNextQuestionTime(now);
+  const nextQuestionTime = upcoming && new Date(upcoming.scheduledAt).getTime() > now.getTime() ? new Date(upcoming.scheduledAt) : getNextQuestionTime(now);
+  const bonus = upcoming && upcoming.pointValue > 10 && new Date(upcoming.scheduledAt).getTime() > now.getTime() ? upcoming : null;
   const remaining = Math.max(0, Math.ceil((nextQuestionTime.getTime() - now.getTime()) / 1000));
   const countdown = (next: boolean) => (
     <div className="rounded-xl border border-amber/50 bg-amber/5 p-3 text-center" role="timer">
@@ -116,7 +126,7 @@ export default function WinnerOfMonth() {
   };
 
   const describeResult = (res: { correct: boolean; won: boolean }) => {
-    if (res.won) return t('correctFirstResult');
+    if (res.won) return language === 'ht' ? `Bravo! Ou genyen ${question?.pointValue ?? 10} pwen!` : language === 'fr' ? `Bravo ! Vous gagnez ${question?.pointValue ?? 10} points !` : `Congratulations! You earned ${question?.pointValue ?? 10} points!`;
     if (res.correct) return t('correctNotFirstResult');
     return t('incorrectResult');
   };
@@ -177,7 +187,7 @@ export default function WinnerOfMonth() {
         <h3 className="font-display text-lg text-ink">{configured ? (language === 'ht' ? 'Konpetisyon' : language === 'fr' ? 'Concours' : 'Competition') : t('winnerOfMonth')}</h3>
         <span className="badge bg-amber text-midnight">{money(prizeCents)}</span>
       </div>
-      <p className="text-xs text-ink/60 mt-1">{configured ? (language === 'ht' ? `Premye moun ki rive nan ${goal} pwen genyen. Premye bon repons chak jou: 10 pwen.` : language === 'fr' ? `Le premier à atteindre ${goal} points gagne. Première bonne réponse chaque jour : 10 points.` : `First to reach ${goal} points wins. First correct answer each day: 10 points.`) : t('contestIntro')}</p>
+      <p className="text-xs text-ink/60 mt-1">{configured ? (language === 'ht' ? `Premye moun ki rive nan ${goal} pwen genyen. Premye bon repons lan genyen pwen kesyon an.` : language === 'fr' ? `Le premier à atteindre ${goal} points gagne. La première bonne réponse rapporte les points de la question.` : `First to reach ${goal} points wins. First correct answer earns the question’s points.`) : t('contestIntro')}</p>
       {celebratedWinner && <div className="mt-4">
             <div className={celebratedWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
               {celebratedWinner ? (
@@ -219,19 +229,29 @@ export default function WinnerOfMonth() {
         </div>
         <p className="mt-3 text-sm text-ink">{language === 'ht' ? 'Premye moun ki rive nan objektif la genyen!' : language === 'fr' ? 'Le premier à atteindre cet objectif gagne !' : 'First to reach the target wins!'}</p>
       </section>}
+      {bonus && !periodEnded && <section className="mt-4 rounded-xl border border-amber bg-[#111a35] p-4 text-center text-white" aria-live="polite">
+        <h4 className="font-bold text-amber">🔥 {language === 'ht' ? 'PWOCHEN KESYON BONIS' : language === 'fr' ? 'PROCHAINE QUESTION BONUS' : 'UPCOMING BONUS QUESTION'} 🔥</h4>
+        <p className="my-3 text-4xl font-extrabold text-amber">{bonus.pointValue} {language === 'ht' ? 'PWEN' : 'POINTS'}</p>
+        <p>{language === 'ht' ? `Prepare w! Pwochen kesyon an ap vo ${bonus.pointValue} pwen!` : language === 'fr' ? `Préparez-vous ! La prochaine question vaut ${bonus.pointValue} points !` : `Get ready! The next question is worth ${bonus.pointValue} points!`}</p>
+        <p className="my-3 text-sm">{language === 'ht' ? `Premye moun ki bay bon repons lan ap genyen ${bonus.pointValue} pwen.` : language === 'fr' ? `La première bonne réponse rapporte ${bonus.pointValue} points.` : `The first correct answer earns ${bonus.pointValue} points.`}</p>
+        <p className="text-sm">{language === 'ht' ? 'Pwochen kesyon an ap disponib nan :' : language === 'fr' ? 'Prochaine question dans :' : 'Next question available in:'}</p>
+        <div className="mt-2 grid grid-cols-3 gap-2">{[[Math.floor(remaining/3600),language === 'ht' ? 'Èdtan' : language === 'fr' ? 'Heures' : 'Hours'],[Math.floor(remaining%3600/60),language === 'ht' ? 'Minit' : 'Minutes'],[remaining%60,language === 'ht' ? 'Segonn' : language === 'fr' ? 'Secondes' : 'Seconds']].map(([value,label]) => <div key={label} className="rounded-lg border border-amber p-2"><p className="text-2xl font-bold text-amber tabular-nums">{String(value).padStart(2,'0')}</p><p className="text-xs">{label}</p></div>)}</div>
+      </section>}
+      {!bonus && question && !question.answered && upcoming && !periodEnded && <div className="mt-4">{countdown(true)}</div>}
       <div className="mt-4">
         <div className="bg-chalk border border-line rounded-sm p-3">
           {periodEnded ? (
             <p className="text-center text-xs text-ink/70">{t('waitingForAdminReset')}</p>
           ) : !question ? (
             <>
-              {countdown(false)}
+              {!bonus && countdown(false)}
             </>
           ) : (
             <>
               <p className="text-[11px] font-mono uppercase tracking-wide text-amber">
                 {question.subject}
               </p>
+              <p className="my-2 font-bold text-amber">{(question.pointValue ?? 10) > 10 ? '🔥 ' : ''}{question.pointValue ?? 10} {language === 'ht' ? 'pwen' : 'points'}</p>
               <p className="text-sm text-ink mt-0.5">{question.questionText}</p>
 
               {question.answered ? (
@@ -239,7 +259,7 @@ export default function WinnerOfMonth() {
                   <p className="text-xs text-ink/60">
                     {t('alreadyAnsweredBy', { winner: question.winnerName ?? '' }).split('.')[0]}.
                   </p>
-                  <div className="mt-3">{countdown(true)}</div>
+                  <div className="mt-3">{!bonus && countdown(true)}</div>
                 </div>
               ) : answerResult ? (
                 <p className="text-sm text-ink mt-2">{answerResult}</p>

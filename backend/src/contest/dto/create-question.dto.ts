@@ -1,9 +1,15 @@
-import { IsNotEmpty, IsString } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
 
 // Every new question must be entered in all three site languages at once —
 // it's one contest question with three language versions, not three
 // separate questions.
 export class CreateQuestionDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2146483647)
+  pointValue?: number;
+
   @IsString()
   @IsNotEmpty()
   subjectEn: string;
