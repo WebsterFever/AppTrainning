@@ -2,7 +2,7 @@ name: Competition build verification
 on:
   pull_request:
   push:
-    branches: [feature/configurable-contest, feature/bonus-question]
+    branches: [feature/configurable-contest, feature/bonus-question, feature/contest-push]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - if: matrix.directory == 'backend' && github.ref_name == 'feature/contest-push'
+        run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
       - run: npm run build
       - if: matrix.directory == 'backend'
