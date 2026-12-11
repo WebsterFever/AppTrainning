@@ -1,3 +1,4 @@
+import { ContestPushController } from './contest-push.controller';
 import { ContestPushSubscription, ContestPushDelivery } from './push-subscription.entity';
 import { ContestPushService } from './contest-push.service';
 import { ParticipantAuthService } from './participant-auth.service';
@@ -24,7 +25,7 @@ import { AdminContestController } from './admin-contest.controller';
       ContestPushDelivery,
     ]),
   ],
-  controllers: [ContestController, AdminContestController],
+  controllers: [ContestController, AdminContestController, ContestPushController],
   providers: [ContestService, ParticipantAuthService, ContestPushService],
 })
 export class ContestModule {}
