@@ -35,3 +35,13 @@ export class ContestPushDelivery {
   @CreateDateColumn()
   createdAt: Date;
 }
+
+@Entity('contest_push_keys')
+export class ContestPushKeys {
+  @PrimaryColumn({type:'varchar',length:16})
+  id: string;
+  @Column({type:'text'})
+  publicKey: string;
+  @Column({type:'text',select:false})
+  privateKey: string;
+}
