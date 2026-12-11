@@ -80,6 +80,7 @@ function emptyForm() {
     title: '',
     description: '',
     imageUrl: '',
+    coverFile: null as File | null,
     videoUrl: '',
     videoNotes: '',
     videoPdfUrl: '',
@@ -144,6 +145,13 @@ export default function ClassManager({
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [coverPreview, setCoverPreview] = useState('');
+  useEffect(() => {
+    if (!form.coverFile) { setCoverPreview(''); return; }
+    const url = URL.createObjectURL(form.coverFile);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.coverFile]);
   const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState<ClassItem | null>(null);
   const [expandedClassId, setExpandedClassId] = useState<string | null>(null);
@@ -180,6 +188,7 @@ export default function ClassManager({
       title: c.title,
       description: c.description,
       imageUrl: c.imageUrl,
+      coverFile: null,
       videoUrl: c.videoUrl ?? '',
       videoNotes: c.videoNotes ?? '',
       videoPdfUrl: c.videoPdfUrl ?? '',
@@ -356,7 +365,7 @@ export default function ClassManager({
       const payload = {
         title: form.title,
         description: form.description,
-        imageUrl: form.imageUrl,
+        imageUrl: form.coverFile ? (await api.uploadClassResource(form.coverFile)).url : form.imageUrl.trim(),
         // The datetime-local input has no timezone attached — resolve it
         // against the browser's own timezone before sending, so the server
         // (which may run in a different timezone) can't reinterpret it.
@@ -469,24 +478,24 @@ export default function ClassManager({
           </div>
           <div>
             <label className="block text-xs font-mono uppercase tracking-wide text-ink/50 mb-1">
-              Image URL
+              Course image
             </label>
-            <input
-              required
-              placeholder="https://…"
-              value={form.imageUrl}
-              onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-              className="input"
-            />
-            {form.imageUrl && (
-              <img
-                src={form.imageUrl}
-                alt=""
-                className="w-full h-24 object-cover rounded-sm border border-line mt-2"
-                onError={(e) => (e.currentTarget.style.display = 'none')}
-                onLoad={(e) => (e.currentTarget.style.display = 'block')}
-              />
-            )}
+            <div className="rounded-xl border border-dashed border-amber/60 p-4 text-center">
+              <label className="block cursor-pointer rounded-lg bg-amber px-4 py-3 font-semibold text-midnight">
+                Upload image
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={saving} onChange={e=>{
+                  const file=e.target.files?.[0]; e.target.value='';
+                  if(!file)return;
+                  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setError('Choose a JPG, PNG or WEBP image up to 5 MB.');return;}
+                  setError('');setForm(current=>({...current,coverFile:file}));
+                }} />
+              </label>
+              <p className="mt-2 text-xs text-ink/60">JPG, PNG, WEBP · Max 5 MB</p>
+              {form.coverFile && <div className="mt-2 text-sm text-ink">{form.coverFile.name} <button type="button" disabled={saving} className="underline" onClick={()=>setForm(current=>({...current,coverFile:null}))}>Remove</button></div>}
+            </div>
+            <p className="my-2 text-center text-xs text-ink/50">— OR —</p>
+            <input required={!form.coverFile} placeholder="Image URL (https://…)" value={form.imageUrl} disabled={saving} onChange={e=>setForm(current=>({...current,imageUrl:e.target.value,coverFile:null}))} className="input" />
+            {(coverPreview || form.imageUrl) && <img key={coverPreview || form.imageUrl} src={coverPreview || form.imageUrl} alt="Course image preview" className="mt-2 w-full rounded-lg border border-line object-contain max-h-64" onError={e=>{e.currentTarget.style.display='none';}} />}
           </div>
           <div>
             <label className="block text-xs font-mono uppercase tracking-wide text-ink/50 mb-1">
