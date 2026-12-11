@@ -309,6 +309,7 @@ export interface CurrentQuestion {
   questionText: string;
   answered: boolean;
   winnerName?: string;
+  winnerImageUrl?: string;
 }
 
 export interface MonthlyWinnerEntry {
