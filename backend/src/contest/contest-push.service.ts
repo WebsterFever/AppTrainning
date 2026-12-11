@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { DailyQuestion } from './daily-question.entity';
-import { ContestPushSubscription, ContestPushDelivery } from './push-subscription.entity';
+import { ContestPushSubscription, ContestPushDelivery, ContestPushKeys } from './push-subscription.entity';
 import { contestPushMessage } from './push-messages';
 import { dueContestPush } from './push-schedule';
 
@@ -11,8 +11,15 @@ export class ContestPushService implements OnModuleInit, OnModuleDestroy {
   private running = false;
   private readonly logger = new Logger(ContestPushService.name);
   constructor(private readonly db: DataSource) {}
-  onModuleInit() {
-    if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return;
+  async onModuleInit() {
+    if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+      const repo = this.db.getRepository(ContestPushKeys);
+      const keys = require('web-push').generateVAPIDKeys();
+      await repo.createQueryBuilder().insert().values({id:'default', ...keys}).orIgnore().execute();
+      const stored = await repo.createQueryBuilder('k').addSelect('k.privateKey').where('k.id = :id',{id:'default'}).getOneOrFail();
+      process.env.VAPID_PUBLIC_KEY = stored.publicKey;
+      process.env.VAPID_PRIVATE_KEY = stored.privateKey;
+    }
     this.timer = setInterval(() => void this.tick(), 15000);
     void this.tick();
   }
