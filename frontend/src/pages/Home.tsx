@@ -135,6 +135,32 @@ const SchoolShowcase: React.FC = () => {
   );
 };
 
+
+const DesktopTechnology: React.FC = () => {
+  const { language } = useLanguage();
+  const copy = {
+    ht: { title:'Dekouvri mond teknoloji a', intro:'Eksplore teknoloji k ap chanje mond lan.', fact:'Èske w te konnen?', detail:'FORTRAN, ki te parèt an 1957, se youn nan premye langaj pwogramasyon wo nivo ki te lajman itilize.', cards:[['Entèlijans atifisyèl','Dekouvri AI, ChatGPT ak automatisation.'],['Devlopman lojisyèl','Aprann kijan sit entènèt ak aplikasyon fonksyone.'],['Sibèsekirite','Dekouvri kijan pou pwoteje done ak sistèm.'],['Robotik ak inovasyon','Eksplore robo, elektwonik ak teknoloji demen.']] },
+    fr: { title:'Explorez le monde de la technologie', intro:'Découvrez les technologies qui transforment le monde.', fact:'Le saviez-vous ?', detail:'FORTRAN, apparu en 1957, est l’un des premiers langages de programmation de haut niveau largement utilisés.', cards:[['Intelligence artificielle','Découvrez l’IA, ChatGPT et l’automatisation.'],['Développement logiciel','Comprenez le fonctionnement des sites et applications.'],['Cybersécurité','Découvrez comment protéger les données et systèmes.'],['Robotique et innovation','Explorez les robots, l’électronique et les technologies de demain.']] },
+    en: { title:'Explore the world of technology', intro:'Discover the technologies transforming our world.', fact:'Did you know?', detail:'FORTRAN, introduced in 1957, was one of the first widely used high-level programming languages.', cards:[['Artificial intelligence','Discover AI, ChatGPT and automation.'],['Software development','Learn how websites and applications work.'],['Cybersecurity','Discover how to protect data and systems.'],['Robotics and innovation','Explore robots, electronics and tomorrow’s technology.']] }
+  }[language];
+  const images = ['photo-1677442136019-21780ecad995','photo-1461749280684-dccba630e2f6','photo-1550751827-4bd374c3f58b','photo-1485827404703-89b55fcc595e'];
+  const symbols = ['AI','</>','◇','⚙'];
+  return <section className="relative mt-8 hidden lg:block" aria-label={copy.title}>
+    <h3 className="font-display text-2xl text-ink xl:text-3xl">{copy.title}</h3>
+    <p className="mt-2 text-sm text-ink/70">{copy.intro}</p>
+    <div className="mt-5 grid grid-cols-2 gap-4">
+      {copy.cards.map(([title,description],i)=><article key={title} className="group overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition hover:border-amber/60 hover:shadow-lg">
+        <div className="relative isolate aspect-video overflow-hidden bg-slate-900">
+          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center font-mono text-4xl font-bold text-amber">{symbols[i]}</span>
+          <img src={'https://images.unsplash.com/'+images[i]+'?w=720&q=80&fit=crop'} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" onError={e=>{e.currentTarget.style.display='none';}} />
+        </div>
+        <div className="p-4"><h4 className="font-display text-lg font-semibold text-ink">{title}</h4><p className="mt-2 text-sm leading-6 text-ink/70">{description}</p></div>
+      </article>)}
+    </div>
+    <div className="mt-5 rounded-2xl border border-amber/40 bg-amber/5 p-5"><h4 className="font-display text-xl font-semibold text-ink">💡 {copy.fact}</h4><p className="mt-2 text-sm leading-6 text-ink/75">{copy.detail}</p></div>
+  </section>;
+};
+
 const CompetitionSection: React.FC = () => {
   const { t, language } = useLanguage();
   const [competition, setCompetition] = useState<import('../lib/api').Leaderboard | null>(null);
@@ -195,6 +221,7 @@ const CompetitionSection: React.FC = () => {
         </div>
       </div>
       <SchoolShowcase />
+      <DesktopTechnology />
     </div>
   );
 };
