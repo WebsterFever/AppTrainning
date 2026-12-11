@@ -1,3 +1,4 @@
+import ContestNotifications from './ContestNotifications';
 import { useEffect, useState } from 'react';
 import { api, ContestantEntry, participantToken, type ParticipantProfile, CurrentQuestion, MonthlyWinnerEntry } from '../lib/api';
 import { getNextQuestionTime } from '../lib/contestSchedule';
@@ -188,6 +189,7 @@ export default function WinnerOfMonth() {
         <span className="badge bg-amber text-midnight">{money(prizeCents)}</span>
       </div>
       <p className="text-xs text-ink/60 mt-1">{configured ? (language === 'ht' ? `Premye moun ki rive nan ${goal} pwen genyen. Premye bon repons lan genyen pwen kesyon an.` : language === 'fr' ? `Le premier à atteindre ${goal} points gagne. La première bonne réponse rapporte les points de la question.` : `First to reach ${goal} points wins. First correct answer earns the question’s points.`) : t('contestIntro')}</p>
+      <ContestNotifications signedIn={!!identity} />
       {celebratedWinner && <div className="mt-4">
             <div className={celebratedWinner ? "relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg" : "text-center py-2"}>
               {celebratedWinner ? (

@@ -2,7 +2,7 @@ name: Competition build verification
 on:
   pull_request:
   push:
-    branches: [feature/configurable-contest, feature/bonus-question]
+    branches: [feature/configurable-contest, feature/bonus-question, feature/contest-push]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,3 +36,6 @@ jobs:
         run: node --test test/competition-db.test.cjs
         env:
           TEST_DATABASE_URL: postgres://contest:contest@localhost:5432/contest_test
+
+      - if: matrix.directory == 'backend'
+        run: node --test test/contest-push.test.cjs

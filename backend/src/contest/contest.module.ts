@@ -1,3 +1,6 @@
+import { ContestPushController } from './contest-push.controller';
+import { ContestPushSubscription, ContestPushDelivery, ContestPushKeys } from './push-subscription.entity';
+import { ContestPushService } from './contest-push.service';
 import { ParticipantAuthService } from './participant-auth.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -18,9 +21,12 @@ import { AdminContestController } from './admin-contest.controller';
       QuestionAttempt,
       MonthlyWinner,
       ContestSettings,
+      ContestPushSubscription,
+      ContestPushDelivery,
+      ContestPushKeys,
     ]),
   ],
-  controllers: [ContestController, AdminContestController],
-  providers: [ContestService, ParticipantAuthService],
+  controllers: [ContestController, AdminContestController, ContestPushController],
+  providers: [ContestService, ParticipantAuthService, ContestPushService],
 })
 export class ContestModule {}
