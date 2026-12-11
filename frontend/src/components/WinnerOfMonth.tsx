@@ -256,9 +256,23 @@ export default function WinnerOfMonth() {
 
               {question.answered ? (
                 <div className="mt-3">
-                  <p className="text-xs text-ink/60">
-                    {t('alreadyAnsweredBy', { winner: question.winnerName ?? '' }).split('.')[0]}.
-                  </p>
+                  <section key={question.id} className="relative isolate overflow-hidden rounded-xl border border-amber/70 bg-gradient-to-b from-amber/15 via-surface to-amber/10 px-3 py-5 text-center shadow-lg">
+                    <style>{`@keyframes daily-confetti { 0% { transform: translateY(-20px) rotate(0); opacity:0 } 15% { opacity:.8 } 100% { transform:translateY(280px) rotate(300deg); opacity:0 } } .daily-confetti { animation:daily-confetti 2.5s ease-out 1 both } @media(prefers-reduced-motion:reduce){.daily-confetti{display:none}}`}</style>
+                    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                      {Array.from({length:18}, (_,i) => <span key={i} className="daily-confetti absolute top-0 rounded-sm" style={{left: `${(i*37)%100}%`,width:5,height:9,backgroundColor:['#f5b942','#fff1a6','#d6a4ff','#5ed6bc'][i%4],animationDelay:`${i*.06}s`}} />)}
+                    </div>
+                    <div className="relative">
+                      <h4 className="text-lg font-bold text-amber">🏆 {language === 'ht' ? 'Gayan kesyon jodi a' : language === 'fr' ? 'Gagnant du jour' : "Today's question winner"}</h4>
+                      <div className="relative mx-auto mt-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-amber bg-surface text-3xl font-bold text-amber shadow-lg">
+                        <span aria-hidden="true">{question.winnerName?.trim().charAt(0).toUpperCase() || '🏆'}</span>
+                        {question.winnerImageUrl && <img src={question.winnerImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e => {e.currentTarget.style.display='none'}} />}
+                      </div>
+                      <p className="mt-3 text-xl font-bold text-ink">{question.winnerName}</p>
+                      <p className="mt-1 text-sm text-ink/80">{language === 'ht' ? 'Felisitasyon! Ou se premye moun ki bay bon repons lan.' : language === 'fr' ? 'Félicitations ! Vous avez donné la première bonne réponse.' : 'Congratulations! You were the first to answer correctly.'}</p>
+                      <span className="mt-3 inline-block rounded-full bg-amber px-5 py-2 text-xl font-bold text-midnight">+{question.pointValue ?? 10} {language === 'ht' ? 'pwen' : 'points'}</span>
+                      <p className="mt-3 text-sm font-semibold text-amber">🎉 {language === 'ht' ? 'Bravo, kontinye konsa!' : language === 'fr' ? 'Bravo, continuez ainsi !' : 'Well done, keep it up!'}</p>
+                    </div>
+                  </section>
                   <div className="mt-3">{!bonus && countdown(true)}</div>
                 </div>
               ) : answerResult ? (
