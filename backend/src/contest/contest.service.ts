@@ -185,12 +185,14 @@ export class ContestService {
     pointValue: number;
     answered: boolean;
     winnerName?: string;
+    winnerImageUrl?: string;
   } | null> {
     const settings = await this.getSettings();
     if (this.isPeriodEnded(settings)) return null;
 
     const question = await this.getLatestQuestion();
     if (!question) return null;
+    const winner = question.winnerContestantId ? await this.contestantsRepo.findOne({ where: { id: question.winnerContestantId } }) : null;
 
     return {
       id: question.id,
@@ -199,6 +201,7 @@ export class ContestService {
       pointValue: question.pointValue,
       answered: !!question.winnerContestantId,
       winnerName: question.winnerName,
+      winnerImageUrl: winner?.imageUrl,
     };
   }
 
