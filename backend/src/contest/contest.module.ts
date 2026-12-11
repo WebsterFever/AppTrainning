@@ -1,5 +1,5 @@
 import { ContestPushController } from './contest-push.controller';
-import { ContestPushSubscription, ContestPushDelivery } from './push-subscription.entity';
+import { ContestPushSubscription, ContestPushDelivery, ContestPushKeys } from './push-subscription.entity';
 import { ContestPushService } from './contest-push.service';
 import { ParticipantAuthService } from './participant-auth.service';
 import { Module } from '@nestjs/common';
@@ -23,6 +23,7 @@ import { AdminContestController } from './admin-contest.controller';
       ContestSettings,
       ContestPushSubscription,
       ContestPushDelivery,
+      ContestPushKeys,
     ]),
   ],
   controllers: [ContestController, AdminContestController, ContestPushController],
