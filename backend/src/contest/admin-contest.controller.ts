@@ -10,6 +10,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 export class AdminContestController {
   constructor(private readonly contestService: ContestService, private readonly auth: ParticipantAuthService) {}
 
+  @Get('weekly')
+  weekly() { return this.contestService.listWeekly(); }
+
+  @Patch('weekly/:week')
+  saveWeekly(@Param('week') week: string, @Body() body: unknown) { return this.contestService.saveWeekly(week, body); }
+
   @Get('settings')
   settings() {
     return this.contestService.readConfiguration();
