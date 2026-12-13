@@ -14,15 +14,19 @@ export default function WeeklyStudy(){
  const t=copy[lang];
  const [data,setData]=useState<WeeklyQuestionnaire|null>(null);
  const [practice,setPractice]=useState(false);
+ const [upcoming,setUpcoming]=useState<{scheduledAt:string;pointValue:number;weekly?:boolean}|null>(null);
  const [revealed,setRevealed]=useState<Record<string,boolean>>({});
  const [answers,setAnswers]=useState<Record<string,string>>({});
  const [checked,setChecked]=useState<Record<string,boolean>>({});
- useEffect(()=>{let active=true;const load=()=>api.getWeekly().then(d=>{if(active)setData(d)}).catch(()=>{});void load();const timer=setInterval(load,60000);return()=>{active=false;clearInterval(timer)}},[]);
+ useEffect(()=>{let active=true;const load=()=>{void api.getWeekly().then(d=>{if(active)setData(d)}).catch(()=>{});void api.getUpcomingQuestion().then(d=>{if(active)setUpcoming(d)}).catch(()=>{});};load();const timer=setInterval(load,60000);return()=>{active=false;clearInterval(timer)}},[]);
  if(!data)return null;
  return <section className="rounded-2xl border border-amber-500/40 bg-white dark:bg-slate-900 p-4 space-y-4">
  <h2 className="text-xl font-bold text-amber-600 dark:text-amber-400">{t[0]}</h2>
  <h3 className="font-semibold">{data.category[lang]} · {data.questions.length}</h3>
  <p>{t[1]}</p><p className="font-bold">{t[2]}</p>
+ {upcoming?.weekly && <p className="rounded-lg border border-amber-500/40 bg-amber-50 px-4 py-3 font-semibold text-amber-950 dark:bg-amber-400/10 dark:text-amber-200" role="status">
+   {lang==='ht'? `Pwochen kesyon an vo ${upcoming.pointValue} pwen. Prepare w!` : lang==='fr' ? `La prochaine question vaut ${upcoming.pointValue} points. Préparez-vous !` : `The next question is worth ${upcoming.pointValue} points. Get ready!`}
+ </p>}
  <div className="flex gap-2">{[false,true].map((mode,i)=><button key={i} type="button" aria-pressed={practice===mode} onClick={()=>{setPractice(mode);setChecked({});setRevealed({})}} className={'rounded-lg px-4 py-2 '+(practice===mode?'bg-amber-400 text-slate-900':'border border-slate-400')}>{t[3+i]}</button>)}</div>
  <div className="space-y-3 max-h-[36rem] overflow-y-auto">{data.questions.map((q,i)=><article key={q.id} className="rounded-lg border border-slate-300 dark:border-slate-700 p-3 space-y-2">
  <p className="font-medium">{i+1}. {q[lang]}</p>
