@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { ContestService } from './contest.service';
 import { DailyQuestion } from './daily-question.entity';
 import { ContestPushSubscription, ContestPushDelivery, ContestPushKeys } from './push-subscription.entity';
 import { contestPushMessage } from './push-messages';
@@ -10,7 +11,7 @@ export class ContestPushService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
   private readonly logger = new Logger(ContestPushService.name);
-  constructor(private readonly db: DataSource) {}
+  constructor(private readonly db: DataSource, private readonly contest: ContestService) {}
   async onModuleInit() {
     if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
       const repo = this.db.getRepository(ContestPushKeys);
@@ -30,6 +31,8 @@ export class ContestPushService implements OnModuleInit, OnModuleDestroy {
     try {
       const push = require('web-push');
       const now = new Date();
+      // Ensure the current weekly daily question exists before the notification window.
+      await this.contest.publishDueWeeklyQuestion();
       const questions = await this.db.getRepository(DailyQuestion).createQueryBuilder('q')
         .where('q.scheduled_at BETWEEN :start AND :end', {start: new Date(now.getTime()-60000), end: new Date(now.getTime()+600000)}).getMany();
       for (const q of questions) {
