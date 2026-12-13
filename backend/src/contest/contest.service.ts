@@ -241,6 +241,8 @@ export class ContestService {
       await this.getSettings(manager);
       await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
       const old = await manager.findOneBy(WeeklyQuestionnaire, { week });
+      if (old?.published && !b.published) throw new ConflictException('Published questionnaires cannot revert to drafts.');
+      if (old?.published && week < weekDate(new Date())) throw new ConflictException('Past published weeks are locked.');
       if (old?.published && week === weekDate(new Date())) {
         if (!b.published || JSON.stringify(old.questions) !== JSON.stringify(b.questions) || JSON.stringify(old.category) !== JSON.stringify(b.category)) throw new ConflictException('Published current week content is locked.');
         const p = newYorkParts(new Date());
