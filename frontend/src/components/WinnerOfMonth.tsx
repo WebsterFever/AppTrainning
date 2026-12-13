@@ -1,3 +1,4 @@
+import { useEffect as useScheduleEffect, useState as useScheduleState } from 'react';
 import ContestNotifications from './ContestNotifications';
 import { useEffect, useState } from 'react';
 import { api, ContestantEntry, participantToken, type ParticipantProfile, CurrentQuestion, MonthlyWinnerEntry } from '../lib/api';
@@ -366,6 +367,8 @@ export default function WinnerOfMonth() {
         )}
       </div>
 
+      <WeeklyPointsSchedule />
+
       <button
         onClick={toggleHistory}
         className="mt-4 w-full text-center text-xs text-ink/50 hover:text-ink"
@@ -394,4 +397,46 @@ export default function WinnerOfMonth() {
       )}
     </div>
   );
+}
+
+function WeeklyPointsSchedule() {
+  const { language } = useLanguage();
+  const lang = language === 'ht' || language === 'fr' ? language : 'en';
+  const [weekly, setWeekly] = useScheduleState<Awaited<ReturnType<typeof api.getWeekly>>>(null);
+  const [now, setNow] = useScheduleState(new Date());
+  useScheduleEffect(() => {
+    let active = true;
+    const refresh = () => {
+      setNow(new Date());
+      void api.getWeekly().then(value => { if (active) setWeekly(value); }).catch(() => {});
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, []);
+  if (!weekly?.published) return null;
+  const labels = {
+    ht: ['Dimanch','Lendi','Madi','Mèkredi','Jedi','Vandredi','Samdi'],
+    fr: ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'],
+    en: ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+  };
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const dateKey = ['year','month','day'].map(k => today.find(p => p.type === k)?.value).join('-');
+  return <section className="mt-5 rounded-xl border border-amber/40 bg-surface p-4 text-ink">
+    <h3 className="font-bold text-amber">📅 {lang==='ht'?'Pwogram semèn nan':lang==='fr'?'Programme de la semaine':'Weekly schedule'}</h3>
+    <p className="mt-1 text-xs text-ink/60">{weekly.category[lang]}</p>
+    <div className="mt-3 space-y-1">
+      {labels[lang].map((day,i) => {
+        const date = new Date(weekly.week + 'T00:00:00Z');
+        date.setUTCDate(date.getUTCDate()+i);
+        const current = date.toISOString().slice(0,10) === dateKey;
+        const points = weekly.points?.[String(i)] ?? 10;
+        return <div key={i} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 text-sm" style={current?{background:'rgba(233,162,59,.13)',border:'1px solid #b88a43'}:{border:'1px solid transparent'}}>
+          <span>{day}{current && <small className="ml-1 text-ink/60"> · {lang==='ht'?'Jodi a':lang==='fr'?"Aujourd’hui":'Today'}</small>}</span>
+          <strong className="shrink-0 text-amber">{points} {lang==='ht'?'pwen':'pts'}</strong>
+        </div>;
+      })}
+    </div>
+  </section>;
 }
