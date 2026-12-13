@@ -60,6 +60,9 @@ export class ContestController {
     };
   }
 
+  @Get('weekly')
+  weekly() { return this.contestService.publicWeekly(); }
+
   @Get('question')
   question(@Query('language') language?: 'en' | 'fr' | 'ht') {
     return this.contestService.getCurrentQuestion(language ?? 'en');
