@@ -1,6 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
+import { randomInt } from 'node:crypto';
+import { WeeklyQuestionnaire } from './weekly-questionnaire.entity';
 import { Contestant } from './contestant.entity';
 import { DailyQuestion } from './daily-question.entity';
 import { QuestionAttempt } from './question-attempt.entity';
@@ -36,6 +38,13 @@ function noonNewYork(year: number, month: number, day: number): Date {
 }
 
 
+
+function weekDate(date: Date): string {
+  const p = newYorkParts(date);
+  const d = new Date(Date.UTC(p.year, p.month - 1, p.day));
+  d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+  return d.toISOString().slice(0, 10);
+}
 
 function currentPeriodMonth(): string {
   const now = newYorkParts(new Date());
@@ -322,11 +331,38 @@ export class ContestService {
     }), ...history];
   }
 
+  private async selectWeeklyQuestion(manager: EntityManager, start: Date) {
+    await this.getSettings(manager);
+    const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+    if (this.isPeriodEnded(settings)) return;
+    const repo = manager.getRepository(DailyQuestion);
+    const existing = await repo.createQueryBuilder('q').where('COALESCE(q.scheduled_at, q.created_at) >= :start AND COALESCE(q.scheduled_at, q.created_at) <= :now', { start, now: new Date() }).getOne();
+    if (existing) return;
+    const week = weekDate(start);
+    const study = await manager.findOneBy(WeeklyQuestionnaire, { week, published: true });
+    if (!study) return;
+    const used = new Set((await repo.findBy({ studyWeek: week })).map(q => q.studyQuestionId));
+    const available = study.questions.filter(q => !used.has(q.id));
+    if (!available.length) return;
+    const q = available[randomInt(available.length)];
+    const p = newYorkParts(start);
+    const day = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+    await repo.save(repo.create({
+      studyWeek: week, studyQuestionId: q.id, scheduledAt: start,
+      pointValue: study.points[String(day)] ?? 10,
+      subject: study.category.en, subjectFr: study.category.fr, subjectHt: study.category.ht,
+      questionText: q.en, questionTextFr: q.fr, questionTextHt: q.ht,
+      correctAnswer: q.answer, correctAnswerFr: q.answer, correctAnswerHt: q.answer,
+    }));
+  }
+
   private async getLatestQuestion(manager?: EntityManager): Promise<DailyQuestion | null> {
     const now = new Date();
     const day = newYorkParts(now);
     const today = noonNewYork(day.year, day.month, day.day);
     const start = now < today ? noonNewYork(day.year, day.month, day.day - 1) : today;
+    if (manager) await this.selectWeeklyQuestion(manager, start);
+    else await this.settingsRepo.manager.transaction(m => this.selectWeeklyQuestion(m, start));
     const [question] = await (manager ? manager.getRepository(DailyQuestion) : this.questionsRepo)
       .createQueryBuilder('q')
       .where('COALESCE(q.scheduled_at, q.created_at) <= :now', { now })
