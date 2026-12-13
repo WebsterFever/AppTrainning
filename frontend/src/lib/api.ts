@@ -981,7 +981,7 @@ export const api = {
   getLeaderboard: () =>
     fetch(`${BASE_URL}/contest/leaderboard`).then((r) => handle<Leaderboard>(r)),
 
-  getUpcomingQuestion: () => fetch(`${BASE_URL}/contest/upcoming`, { cache: 'no-store' }).then(r => handle<{ scheduledAt: string; pointValue: number } | null>(r)),
+  getUpcomingQuestion: () => fetch(`${BASE_URL}/contest/upcoming`, { cache: 'no-store' }).then(r => handle<{ scheduledAt: string; pointValue: number; weekly?: boolean } | null>(r)),
 
   getCurrentQuestion: (language: string) =>
     fetch(`${BASE_URL}/contest/question?language=${encodeURIComponent(language)}`).then((r) =>
