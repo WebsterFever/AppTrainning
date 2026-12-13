@@ -29,21 +29,24 @@ export default function WeeklyStudy(){
  useEffect(()=>{if(!practice||feedback!=='correct')return;const timer=window.setTimeout(()=>{if(index+1>=count)setFinished(true);else setIndex(i=>i+1);setAnswer('');setFeedback(null);},900);return()=>window.clearTimeout(timer);},[practice,feedback,index,count]);
  useEffect(()=>{let active=true;const load=()=>{void api.getWeekly().then(d=>{if(active)setData(d)}).catch(()=>{});void api.getUpcomingQuestion().then(d=>{if(active)setUpcoming(d)}).catch(()=>{});};load();const timer=setInterval(load,60000);return()=>{active=false;clearInterval(timer)}},[]);
  if(!data)return null;
- return <section className="rounded-2xl border border-amber-500/40 bg-white dark:bg-slate-900 p-4 space-y-4">
- <h2 className="text-xl font-bold text-amber-600 dark:text-amber-400">{t[0]}</h2>
- <h3 className="font-semibold">{data.category[lang]} · {data.questions.length}</h3>
- <p>{t[1]}</p><p className="font-bold">{t[2]}</p>
- {upcoming?.weekly && <p className="rounded-lg border border-amber-500/40 bg-amber-50 px-4 py-3 font-semibold text-amber-950 dark:bg-amber-400/10 dark:text-amber-200" role="status">
+ return <section className="rounded-2xl p-4 space-y-4" style={{border:"1px solid #b88a43",background:"linear-gradient(155deg, rgba(233,162,59,.10), transparent 45%)",boxShadow:"0 8px 30px rgba(0,0,0,.08)"}}>
+ <header style={{background:"linear-gradient(135deg,#151B3B,#252d50)",color:"#fff",borderRadius:16,padding:18,border:"1px solid #b88a43"}}>
+ <div style={{fontSize:12,letterSpacing:2,color:"#f5c777",fontWeight:700}}>✦ WEBSTER TECHNOLOGY SCHOOL</div>
+ <h2 style={{fontSize:23,fontWeight:800,margin:"8px 0 12px",lineHeight:1.2}}>{t[0]}</h2>
+ <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center"}}><span style={{background:"#E9A23B",color:"#151B3B",borderRadius:20,padding:"5px 12px",fontSize:13,fontWeight:700}}>{data.category[lang]}</span><span style={{fontSize:13,color:"#e5e7eb"}}>{count} {lang==='ht'?'kesyon':lang==='fr'?'questions':'questions'}</span></div>
+ </header>
+ <p style={{fontSize:14,lineHeight:1.65}}>{t[1]}</p><p style={{fontWeight:700,borderLeft:"3px solid #E9A23B",paddingLeft:10,fontSize:14}}>{t[2]}</p>
+ {upcoming?.weekly && <p className="rounded-lg px-4 py-3 font-semibold" style={{background:"linear-gradient(120deg,#151B3B,#252d50)",color:"#f5c777",border:"1px solid #b88a43",fontSize:14}} role="status">
    {lang==='ht'? `Pwochen kesyon an vo ${upcoming.pointValue} pwen. Prepare w!` : lang==='fr' ? `La prochaine question vaut ${upcoming.pointValue} points. Préparez-vous !` : `The next question is worth ${upcoming.pointValue} points. Get ready!`}
  </p>}
- <div className="flex gap-2">{[false,true].map((mode,i)=><button key={i} type="button" aria-pressed={practice===mode} onClick={()=>reset(mode,count)} className="rounded-lg px-4 py-2 font-semibold border" style={practice===mode?{background:'#E9A23B',color:'#151B3B',borderColor:'#E9A23B'}:{borderColor:'#94a3b8'}}>{t[3+i]}</button>)}</div>
+ <div className="flex gap-2" style={{padding:4,border:"1px solid rgba(148,163,184,.35)",borderRadius:12}}>{[false,true].map((mode,i)=><button key={i} type="button" aria-pressed={practice===mode} onClick={()=>reset(mode,count)} className="flex-1 rounded-lg px-4 py-2 font-semibold border" style={practice===mode?{background:'#E9A23B',color:'#151B3B',borderColor:'#E9A23B'}:{borderColor:'#94a3b8'}}>{t[3+i]}</button>)}</div>
  {count>0 && (finished?<div role="status" className="rounded-lg border p-4 space-y-3"><p>{lang==='ht'?'Bravo! Ou fini tout kesyon yo.':lang==='fr'?'Bravo ! Vous avez terminé toutes les questions.':'Great job! You completed all questions.'}</p><button type="button" style={{background:'#E9A23B',color:'#151B3B'}} className="rounded-lg px-4 py-2 font-semibold" onClick={()=>reset(true,count)}>{lang==='ht'?'Rekòmanse':lang==='fr'?'Recommencer':'Restart'}</button></div>:(()=>{
  const q=data.questions[practice?(order[index]??0):index]??data.questions[0];
  const gold={background:'#E9A23B',color:'#151B3B'};
  const move=(next:number)=>{setIndex(next);setRevealed(false);setAnswer('');setFeedback(null);};
- return <article key={q.id} className="rounded-lg border border-slate-400 p-4 space-y-3">
+ return <article key={q.id} className="rounded-lg p-4 space-y-3" style={{border:"1px solid rgba(148,163,184,.4)",background:"rgba(148,163,184,.06)",borderRadius:14}}>
  <div className="flex justify-between text-sm"><span>{lang==='ht'?'Kesyon':lang==='fr'?'Question':'Question'} {index+1} / {count}</span><span>{Math.round((index+1)/count*100)}%</span></div>
- <progress className="w-full" value={index+1} max={count} style={{accentColor:'#E9A23B'}}/>
+ <div role="progressbar" aria-valuemin={0} aria-valuemax={count} aria-valuenow={index+1} aria-label={lang==='ht'?'Pwogrè':lang==='fr'?'Progression':'Progress'} style={{height:7,borderRadius:99,background:"rgba(148,163,184,.28)",overflow:"hidden"}}><div style={{height:"100%",width:`${(index+1)/count*100}%`,background:"linear-gradient(90deg,#c88b32,#f5c777)",borderRadius:99,transition:"width .25s ease"}}/></div>
  <p className="font-semibold text-lg">{q[lang]}</p>
  {practice?<form className="space-y-3" onSubmit={e=>{e.preventDefault();if(answer.trim()&&feedback!=='correct')setFeedback(normalize(answer)===normalize(q.answer)?'correct':'wrong');}}>
  <input aria-label={t[9]} className="w-full rounded border bg-transparent p-3" placeholder={t[9]} value={answer} disabled={feedback==='correct'} onChange={e=>{setAnswer(e.target.value);setFeedback(null);}}/>
@@ -51,7 +54,7 @@ export default function WeeklyStudy(){
  {feedback&&<p role="status" style={{color:feedback==='correct'?'#22c55e':'#ef4444'}}>{feedback==='correct'?t[7]:t[8]}</p>}
  </form>:<>
  <button type="button" className="rounded-lg px-4 py-2 font-semibold" style={gold} onClick={()=>setRevealed(v=>!v)}>{revealed?(lang==='ht'?'Kache repons':lang==='fr'?'Masquer la réponse':'Hide answer'):t[5]}</button>
- {revealed&&<p className="font-semibold">{q.answer}</p>}
+ {revealed&&<p className="font-semibold" style={{border:"1px solid #b88a43",background:"rgba(233,162,59,.12)",padding:12,borderRadius:10}}>{q.answer}</p>}
  <div className="flex justify-between gap-2"><button type="button" disabled={index===0} className="rounded-lg border px-3 py-2" style={{opacity:index===0?0.45:1}} onClick={()=>move(index-1)}>← {lang==='ht'?'Anvan':lang==='fr'?'Précédent':'Previous'}</button><button type="button" className="rounded-lg px-3 py-2 font-semibold" style={gold} onClick={()=>move((index+1)%count)}>{lang==='ht'?'Pwochen':lang==='fr'?'Suivant':'Next'} →</button></div>
  </>}
  </article>;
