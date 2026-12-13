@@ -250,7 +250,18 @@ export class ContestService {
   }
 
   async getUpcomingQuestion() {
-    const question = await this.questionsRepo.createQueryBuilder('q').where('q.scheduled_at > :now', { now: new Date() }).orderBy('q.scheduled_at', 'ASC').addOrderBy('q.created_at', 'ASC').getOne();
+    const now = new Date();
+    const p = newYorkParts(now);
+    let slot = noonNewYork(p.year, p.month, p.day);
+    if (slot <= now) slot = noonNewYork(p.year, p.month, p.day + 1);
+    const week = weekDate(slot);
+    const study = await this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, { week, published: true });
+    const day = newYorkParts(slot);
+    const dayIndex = new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay();
+    if (study) return { scheduledAt: slot, pointValue: study.points[String(dayIndex)] ?? 10 };
+    const question = await this.questionsRepo.createQueryBuilder('q')
+      .where('q.scheduled_at > :now', { now })
+      .orderBy('q.scheduled_at', 'ASC').addOrderBy('q.created_at', 'ASC').getOne();
     return question ? { scheduledAt: question.scheduledAt, pointValue: question.pointValue } : null;
   }
 
@@ -371,11 +382,11 @@ export class ContestService {
     const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
     if (this.isPeriodEnded(settings)) return;
     const repo = manager.getRepository(DailyQuestion);
-    const existing = await repo.createQueryBuilder('q').where('COALESCE(q.scheduled_at, q.created_at) >= :start AND COALESCE(q.scheduled_at, q.created_at) <= :now', { start, now: new Date() }).getOne();
+    const existing = await repo.createQueryBuilder('q').where('COALESCE(q.scheduled_at, q.created_at) >= :start AND COALESCE(q.scheduled_at, q.created_at) < :end', { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) }).getOne();
     if (existing) return;
     const week = weekDate(start);
     const study = await manager.findOneBy(WeeklyQuestionnaire, { week, published: true });
-    if (!study) return;
+    if (!study || start > new Date()) return;
     const used = new Set((await repo.findBy({ studyWeek: week })).map(q => q.studyQuestionId));
     const available = study.questions.filter(q => !used.has(q.id));
     if (!available.length) return;
@@ -428,6 +439,9 @@ export class ContestService {
     while (occupied.has(scheduledAt.getTime())) {
       const day = newYorkParts(scheduledAt);
       scheduledAt = noonNewYork(day.year, day.month, day.day + 1);
+    }
+    if (await this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, {week: weekDate(scheduledAt), published: true})) {
+      throw new ConflictException('Weekly questionnaire owns this date. Manual queue can be used when no weekly questionnaire is published.');
     }
     const question = this.questionsRepo.create({
       scheduledAt,
