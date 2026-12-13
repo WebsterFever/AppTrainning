@@ -280,7 +280,7 @@ const ClassListSection: React.FC<{
         <span className="font-mono text-xs text-ink/40">{t('classCount', { count: classes.length })}</span>
       </div>
 
-      <div className="grid gap-5" style={{gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 320px), 1fr))"}}>
+      <div className="grid gap-5 [&>a]:max-w-[380px]" style={{gridTemplateColumns:"repeat(auto-fill, minmax(min(100%, 280px), 1fr))"}}>
         {classes.map((classItem, index) => (
           <ClassCard
             key={classItem.id}
