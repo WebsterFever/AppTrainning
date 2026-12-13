@@ -1,3 +1,4 @@
+import { WeeklyQuestionnaire } from './weekly-questionnaire.entity';
 import { ContestPushController } from './contest-push.controller';
 import { ContestPushSubscription, ContestPushDelivery, ContestPushKeys } from './push-subscription.entity';
 import { ContestPushService } from './contest-push.service';
@@ -18,6 +19,7 @@ import { AdminContestController } from './admin-contest.controller';
     TypeOrmModule.forFeature([
       Contestant,
       DailyQuestion,
+      WeeklyQuestionnaire,
       QuestionAttempt,
       MonthlyWinner,
       ContestSettings,

@@ -56,6 +56,12 @@ export class DailyQuestion {
   @Column({ name: 'point_value', type: 'integer', default: 10 })
   pointValue: number;
 
+  @Column({ name: 'study_week', type: 'varchar', nullable: true })
+  studyWeek?: string;
+
+  @Column({ name: 'study_question_id', type: 'varchar', nullable: true })
+  studyQuestionId?: string;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }
