@@ -219,7 +219,12 @@ export class ContestService {
   }
 
   async publicWeekly() {
-    return this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, { week: weekDate(new Date()), published: true });
+    const week = weekDate(new Date());
+    return this.settingsRepo.manager.getRepository(WeeklyQuestionnaire)
+      .createQueryBuilder('study')
+      .where('study.published = :published AND study.week >= :week', { published: true, week })
+      .orderBy('study.week', 'ASC')
+      .getOne();
   }
 
   async saveWeekly(week: string, body: unknown) {
