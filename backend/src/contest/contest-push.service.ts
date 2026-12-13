@@ -38,7 +38,7 @@ export class ContestPushService implements OnModuleInit, OnModuleDestroy {
       // Weekly reminders have no DailyQuestion row before noon. Send using a
       // deterministic notification identity that does not disclose the answer.
       const upcoming = await this.contest.getUpcomingQuestion();
-      if (upcoming && upcoming.scheduledAt) {
+      if (upcoming?.weekly && upcoming.scheduledAt) {
         const scheduled = new Date(upcoming.scheduledAt);
         if (dueContestPush(scheduled, now) === 'reminder') {
           const subscriptions = await this.db.getRepository(ContestPushSubscription).find();
