@@ -377,6 +377,16 @@ export class ContestService {
     }), ...history];
   }
 
+  // Called by the existing push scheduler. Selection remains at publication time:
+  // no question is stored or disclosed ten minutes early.
+  async publishDueWeeklyQuestion(): Promise<void> {
+    const now = new Date();
+    const day = newYorkParts(now);
+    const noon = noonNewYork(day.year, day.month, day.day);
+    if (now < noon) return;
+    await this.settingsRepo.manager.transaction(manager => this.selectWeeklyQuestion(manager, noon));
+  }
+
   private async selectWeeklyQuestion(manager: EntityManager, start: Date) {
     await this.getSettings(manager);
     const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
