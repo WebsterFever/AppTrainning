@@ -1,3 +1,4 @@
+import WeeklyQuestionnaireAdmin from './WeeklyQuestionnaireAdmin';
 import { useEffect, useState } from 'react';
 import { AdminContestant, AdminQuestion, api } from '../lib/api';
 import { useLanguage } from '../lib/i18n';
@@ -226,7 +227,8 @@ export default function AdminContest() {
           {settingsNotice && <p role="status" className="text-sm text-ink">{settingsNotice}</p>}
           {settingsError && <p role="alert" className="text-sm text-red-600">{settingsError}</p>}
         </form>
-        {panelButton('question', editingId ? 'Edit daily question' : 'Add to daily queue')}
+        <WeeklyQuestionnaireAdmin />
+      {panelButton('question', editingId ? 'Edit daily question' : 'Add to daily queue')}
         {contestPanel === 'question' && <div className="max-w-2xl">
         {periodEnded ? (
           <div className="bg-surface border border-line rounded-sm p-5 h-fit text-center">
