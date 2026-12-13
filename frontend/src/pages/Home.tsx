@@ -491,6 +491,9 @@ export default function Home() {
 
                 <CompetitionSection />
                 <div className="relative mt-6 lg:hidden" id="weekly-questionnaire"><WeeklyStudy /></div>
+                <section id={SECTION_IDS.UPCOMING} className="relative mt-8 min-w-0 scroll-mt-24">
+                  {isLoading ? renderLoadingState() : renderContent()}
+                </section>
               </div>
 
               <div className="border-t border-line bg-chalk/45 p-4 sm:p-6 lg:rounded-3xl lg:border lg:bg-surface">
@@ -506,14 +509,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section
-          id={SECTION_IDS.UPCOMING}
-          className="mx-auto w-full max-w-[1500px] px-4 pb-14 sm:px-6 lg:px-8 scroll-mt-24"
-        >
-          <div className="min-w-0">
-            {isLoading ? renderLoadingState() : renderContent()}
-          </div>
-        </section>
+
       </main>
 
       <Footer />
