@@ -520,7 +520,7 @@ export class ContestService {
     const question = await this.questionsRepo.findOne({ where: { id } });
     if (!question) throw new NotFoundException('Question not found.');
     if (question.winnerContestantId || (question.scheduledAt && question.scheduledAt <= new Date()) || await this.attemptsRepo.count({ where: { questionId: id } })) {
-      throw new ConflictException('Published or answered questions cannot be edited or deleted.');
+      throw new ConflictException('Published or answered questions are locked and cannot be edited or deleted.');
     }
     return question;
   }
