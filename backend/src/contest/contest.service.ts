@@ -443,40 +443,45 @@ export class ContestService {
   // Admin only. Blocked once the period has ended — reset is the only way
   // to start a new one.
   async createQuestion(dto: CreateQuestionDto): Promise<DailyQuestion> {
-    const settings = await this.getSettings();
-    if (this.isPeriodEnded(settings)) throw new ForbiddenException(CLOSED_MESSAGE);
+    return this.settingsRepo.manager.transaction(async manager => {
+      await this.getSettings(manager);
+      const settings = await manager.findOneOrFail(ContestSettings, {
+        where: { id: 1 }, lock: { mode: 'pessimistic_write' },
+      });
+      if (this.isPeriodEnded(settings)) throw new ForbiddenException(CLOSED_MESSAGE);
 
-    // Each submission reserves the next unoccupied noon slot. Publishing is
-    // determined by scheduledAt on every read; no cron job or admin action.
-    const now = new Date();
-    const today = newYorkParts(now);
-    let scheduledAt = noonNewYork(today.year, today.month, today.day);
-    const existing = await this.questionsRepo.find({ select: { scheduledAt: true, createdAt: true } });
-    const occupied = new Set(existing.map(q => {
-      const day = newYorkParts(q.scheduledAt ?? q.createdAt);
-      return noonNewYork(day.year, day.month, day.day).getTime();
-    }));
-    while (occupied.has(scheduledAt.getTime())) {
-      const day = newYorkParts(scheduledAt);
-      scheduledAt = noonNewYork(day.year, day.month, day.day + 1);
-    }
-    if (await this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, {week: weekDate(scheduledAt), published: true})) {
-      throw new ConflictException('Weekly questionnaire owns this date. Manual queue can be used when no weekly questionnaire is published.');
-    }
-    const question = this.questionsRepo.create({
-      scheduledAt,
-      pointValue: this.validatePointValue(dto.pointValue ?? 10),
-      subject: dto.subjectEn,
-      questionText: dto.questionTextEn,
-      correctAnswer: dto.correctAnswerEn,
-      subjectFr: dto.subjectFr,
-      questionTextFr: dto.questionTextFr,
-      correctAnswerFr: dto.correctAnswerFr,
-      subjectHt: dto.subjectHt,
-      questionTextHt: dto.questionTextHt,
-      correctAnswerHt: dto.correctAnswerHt,
+      // The manual queue stays available as a fallback. Never allocate a slot
+      // owned by a published weekly questionnaire, or one already occupied.
+      const now = new Date();
+      const today = newYorkParts(now);
+      let scheduledAt = noonNewYork(today.year, today.month, today.day);
+      if (scheduledAt <= now) scheduledAt = noonNewYork(today.year, today.month, today.day + 1);
+      const repo = manager.getRepository(DailyQuestion);
+      const existing = await repo.find({ select: { scheduledAt: true, createdAt: true } });
+      const occupied = new Set(existing.map(q => {
+        const day = newYorkParts(q.scheduledAt ?? q.createdAt);
+        return noonNewYork(day.year, day.month, day.day).getTime();
+      }));
+      const weekly = await manager.find(WeeklyQuestionnaire, { where: { published: true } });
+      const reserved = new Set(weekly.map(q => q.week));
+      while (occupied.has(scheduledAt.getTime()) || reserved.has(weekDate(scheduledAt))) {
+        const day = newYorkParts(scheduledAt);
+        scheduledAt = noonNewYork(day.year, day.month, day.day + 1);
+      }
+      return repo.save(repo.create({
+        scheduledAt,
+        pointValue: this.validatePointValue(dto.pointValue ?? 10),
+        subject: dto.subjectEn,
+        questionText: dto.questionTextEn,
+        correctAnswer: dto.correctAnswerEn,
+        subjectFr: dto.subjectFr,
+        questionTextFr: dto.questionTextFr,
+        correctAnswerFr: dto.correctAnswerFr,
+        subjectHt: dto.subjectHt,
+        questionTextHt: dto.questionTextHt,
+        correctAnswerHt: dto.correctAnswerHt,
+      }));
     });
-    return this.questionsRepo.save(question);
   }
 
   // Questions with a winner or any submitted answers are locked to protect
