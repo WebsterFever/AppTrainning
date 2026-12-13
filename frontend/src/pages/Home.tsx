@@ -474,9 +474,9 @@ export default function Home() {
         </section>
 
         <section className="mx-auto w-full max-w-[1500px] px-4 pb-10 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm sm:rounded-3xl lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none">
-            <div className="grid items-start lg:gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
-              <div className="relative flex min-w-0 flex-col overflow-hidden p-5 sm:p-8 lg:rounded-3xl lg:border lg:border-line lg:bg-surface lg:p-10 xl:p-12">
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm sm:rounded-3xl">
+            <div className="grid items-stretch lg:grid-cols-[minmax(0,1fr)_400px]">
+              <div className="relative flex min-h-full min-w-0 flex-col overflow-hidden p-5 sm:p-8 lg:p-10 xl:p-12">
                 <div className="pointer-events-none absolute -left-20 -top-24 h-64 w-64 rounded-full bg-amber/10 blur-3xl" />
                 <div className="pointer-events-none absolute -bottom-28 right-0 h-72 w-72 rounded-full bg-sage/10 blur-3xl" />
 
@@ -491,12 +491,10 @@ export default function Home() {
 
                 <CompetitionSection />
                 <div className="relative mt-6 lg:hidden" id="weekly-questionnaire"><WeeklyStudy /></div>
-                <section id={SECTION_IDS.UPCOMING} className="relative mt-8 min-w-0 scroll-mt-24">
-                  {isLoading ? renderLoadingState() : renderContent()}
-                </section>
+
               </div>
 
-              <div className="border-t border-line bg-chalk/45 p-4 sm:p-6 lg:rounded-3xl lg:border lg:bg-surface">
+              <div className="border-t border-line bg-chalk/45 p-4 sm:p-6 lg:border-l lg:border-t-0">
                 <div className="flex flex-col gap-4">
                   {!isLoading && <StatsDisplay stats={stats} />}
                   <div className="min-h-0">
@@ -510,6 +508,9 @@ export default function Home() {
         </section>
 
 
+        <section id={SECTION_IDS.UPCOMING} className="mx-auto w-full max-w-[1500px] scroll-mt-24 px-4 pb-10 sm:px-6 lg:px-8">
+          {isLoading ? renderLoadingState() : renderContent()}
+        </section>
       </main>
 
       <Footer />
