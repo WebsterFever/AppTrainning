@@ -231,6 +231,11 @@ export class ContestService {
     if (b.published && b.questions.length < 7) throw new BadRequestException('At least seven questions required.');
     if (!b.questions.every(q => q && ['id','en','fr','ht','answer'].every(k => valid(q[k as keyof typeof q]))) || new Set(b.questions.map(q => q.id)).size !== b.questions.length) throw new BadRequestException('Invalid or duplicate questions.');
     const points = b.points ?? {};
+    if (b.published && (await this.questionsRepo.createQueryBuilder('q')
+      .where('q.study_week IS NULL AND q.scheduled_at >= :start AND q.scheduled_at < :end', {
+        start: noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate()),
+        end: noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate()+7),
+      }).getCount()) > 0) throw new ConflictException('Manual queue already occupies this week; reschedule manual questions before publishing.');
     if (typeof points !== 'object' || Array.isArray(points) || Object.entries(points).some(([k,v]) => !/^[0-6]$/.test(k) || !Number.isInteger(v) || v < 1 || v > 2146483647)) throw new BadRequestException('Invalid daily points.');
     return this.settingsRepo.manager.transaction(async manager => {
       await this.getSettings(manager);
@@ -392,7 +397,10 @@ export class ContestService {
     const settings = await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
     if (this.isPeriodEnded(settings)) return;
     const repo = manager.getRepository(DailyQuestion);
-    const existing = await repo.createQueryBuilder('q').where('COALESCE(q.scheduled_at, q.created_at) >= :start AND COALESCE(q.scheduled_at, q.created_at) < :end', { start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) }).getOne();
+    const dayParts = newYorkParts(start);
+    const end = noonNewYork(dayParts.year, dayParts.month, dayParts.day + 1);
+    const existing = await repo.createQueryBuilder('q')
+      .where('COALESCE(q.scheduled_at, q.created_at) >= :start AND COALESCE(q.scheduled_at, q.created_at) < :end', { start, end }).getOne();
     if (existing) return;
     const week = weekDate(start);
     const study = await manager.findOneBy(WeeklyQuestionnaire, { week, published: true });
