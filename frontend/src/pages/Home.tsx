@@ -1,3 +1,4 @@
+import WeeklyStudy from '../components/WeeklyStudy';
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { api, ClassItem, MonthlyWinnerEntry } from '../lib/api';
 import ClassCard from '../components/ClassCard';
@@ -496,6 +497,7 @@ export default function Home() {
                   {!isLoading && <StatsDisplay stats={stats} />}
                   <div className="min-h-0 flex-1 [&>div]:h-full [&>section]:h-full">
                     <WinnerOfMonth />
+                    <WeeklyStudy />
                   </div>
                 </div>
               </div>
