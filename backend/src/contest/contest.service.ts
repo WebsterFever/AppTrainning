@@ -244,7 +244,15 @@ export class ContestService {
       if (old?.published && !b.published) throw new ConflictException('Published questionnaires cannot revert to drafts.');
       if (old?.published && week < weekDate(new Date())) throw new ConflictException('Past published weeks are locked.');
       if (old?.published && week === weekDate(new Date())) {
-        if (!b.published || JSON.stringify(old.questions) !== JSON.stringify(b.questions) || JSON.stringify(old.category) !== JSON.stringify(b.category)) throw new ConflictException('Published current week content is locked.');
+        // Allow editing the study bank, but preserve questions already selected for competition.
+        const used = await manager.findBy(DailyQuestion, { studyWeek: week });
+        const sameQuestion = (a: typeof old.questions[number], c: typeof old.questions[number]) =>
+          a.id === c.id && a.en === c.en && a.fr === c.fr && a.ht === c.ht && a.answer === c.answer;
+        for (const daily of used) {
+          const previous = old.questions.find(q => q.id === daily.studyQuestionId);
+          const next = b.questions!.find(q => q.id === daily.studyQuestionId);
+          if (!previous || !next || !sameQuestion(previous, next)) throw new ConflictException('Questions already published in the daily competition cannot be edited or removed.');
+        }
         const p = newYorkParts(new Date());
         const day = new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay();
         for (let i=0;i<=day;i++) {
