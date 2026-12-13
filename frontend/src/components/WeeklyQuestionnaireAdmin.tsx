@@ -17,6 +17,8 @@ export default function WeeklyQuestionnaireAdmin() {
     catch(e){setMessage(String(e));} finally{setBusy(false);}
   };
   const field = 'w-full rounded border border-slate-300 dark:border-slate-600 bg-transparent p-2';
+  const goldButton = "rounded px-4 py-2 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
+  const goldStyle = { backgroundColor: "#E9A23B", color: "#151B3B", border: "1px solid #E9A23B" };
   return <details className="rounded-xl border border-amber-500/40 p-4">
     <summary className="cursor-pointer font-bold">Weekly questionnaire</summary>
     <div className="space-y-3 mt-4">
@@ -26,13 +28,14 @@ export default function WeeklyQuestionnaireAdmin() {
       <label>Week starting Sunday<input className={field} type="date" value={data.week} onChange={e=>setData({...data,week:e.target.value})}/></label>
       {langs.map(l=><input key={l} className={field} placeholder={'Category ('+l+')'} value={data.category[l]} onChange={e=>setData({...data,category:{...data.category,[l]:e.target.value}})}/>)}
       {data.questions.map((q,i)=><div key={q.id} className="space-y-2 rounded border p-3">
-        <div className="flex justify-between"><strong>Question {i+1}</strong><button type="button" onClick={()=>setData({...data,questions:data.questions.filter(x=>x.id!==q.id)})}>Remove</button></div>
+        <div className="flex justify-between"><strong>Question {i+1}</strong><button type="button" onClick={()=>setData({...data,questions:data.questions.filter(x=>x.id!==q.id)})} style={{color:"#F87171",border:"1px solid currentColor",borderRadius:4,padding:"4px 10px"}}>Remove</button></div>
         {([...langs,'answer'] as const).map(l=><input key={l} className={field} placeholder={l==='answer'?'Shared answer': 'Question ('+l+')'} value={q[l]} onChange={e=>setData({...data,questions:data.questions.map(x=>x.id===q.id?{...x,[l]:e.target.value}:x)})}/>)}
       </div>)}
-      <button type="button" className="rounded bg-amber-400 text-slate-900 px-3 py-2" onClick={()=>setData({...data,questions:[...data.questions,{id:crypto.randomUUID(),ht:'',fr:'',en:'',answer:''}]})}>Add question ({data.questions.length})</button>
+      <button type="button" className={goldButton} style={goldStyle} onClick={()=>setData({...data,questions:[...data.questions,{id:crypto.randomUUID(),ht:'',fr:'',en:'',answer:''}]})}>Add question ({data.questions.length})</button>
+      <p className="text-sm">Add at least 7 questions to publish. You can add 20 or more.</p>
       <h4 className="font-bold">Daily points</h4>
       <div className="grid grid-cols-2 gap-2">{days.map((day,i)=><label key={day}>{day}<input className={field} type="number" min={1} step={1} value={data.points[i]??10} onChange={e=>setData({...data,points:{...data.points,[i]:Number(e.target.value)}})}/></label>)}</div>
-      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!data.week||data.published} onClick={()=>void save(false)} className="rounded border px-3 py-2">Save draft</button><button type="button" disabled={busy||!data.week||data.questions.length<7} onClick={()=>void save(true)} className="rounded bg-amber-400 text-slate-900 px-3 py-2">{data.published?'Save changes':'Publish'}</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" disabled={busy||!data.week||data.published} onClick={()=>void save(false)} className="rounded border px-3 py-2">Save draft</button><button type="button" disabled={busy||!data.week||data.questions.length<7} onClick={()=>void save(true)} className={goldButton} style={busy||!data.week||data.questions.length<7?{...goldStyle,opacity:0.65,cursor:"not-allowed"}:goldStyle}>{data.published?'Save changes':'Publish'}</button></div>
       <p role="status">{message}</p>
     </div>
   </details>;
