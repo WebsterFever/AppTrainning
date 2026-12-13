@@ -566,7 +566,18 @@ async function handle<T>(res: Response): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+export interface WeeklyQuestionnaire {
+  week: string;
+  category: Record<'en'|'fr'|'ht', string>;
+  questions: { id: string; en: string; fr: string; ht: string; answer: string }[];
+  points: Record<string, number>;
+  published: boolean;
+}
+
 export const api = {
+  getWeekly: () => fetch(`${BASE_URL}/contest/weekly`).then(r => handle<WeeklyQuestionnaire | null>(r)),
+  listWeekly: () => fetch(`${BASE_URL}/admin/contest/weekly`, {headers: authHeader()}).then(r => handle<WeeklyQuestionnaire[]>(r)),
+  saveWeekly: (data: WeeklyQuestionnaire) => fetch(`${BASE_URL}/admin/contest/weekly/${data.week}`, {method:'PATCH', headers:{'Content-Type':'application/json', ...authHeader()}, body:JSON.stringify(data)}).then(r => handle<WeeklyQuestionnaire>(r)),
   listClasses: (status?: 'upcoming' | 'past', language?: 'en' | 'fr' | 'ht') => {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
