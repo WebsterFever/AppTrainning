@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {DataSource}=require('typeorm');
 const {ContestService}=require('../dist/contest/contest.service');
-const entities=['contestant','daily-question','question-attempt','monthly-winner','contest-settings'].map(n=>Object.values(require('../dist/contest/'+n+'.entity'))[0]);
+const entities=['contestant','daily-question','question-attempt','monthly-winner','contest-settings','weekly-questionnaire'].map(n=>Object.values(require('../dist/contest/'+n+'.entity'))[0]);
 test('live configuration and concurrent winner preserve records',async()=>{
  const db=new DataSource({type:'postgres',url:process.env.TEST_DATABASE_URL,entities,synchronize:true});
  await db.initialize();
@@ -18,7 +18,7 @@ test('live configuration and concurrent winner preserve records',async()=>{
  await questions.save({subject:'Future',questionText:'2+2',correctAnswer:'4',scheduledAt:new Date(Date.now()+86400000)});
  const upcoming=await service.getUpcomingQuestion();
  assert.equal(upcoming.pointValue,10);
- assert.deepEqual(Object.keys(upcoming).sort(),['pointValue','scheduledAt']);
+ assert.deepEqual(Object.keys(upcoming).sort(),['pointValue','scheduledAt','weekly']);
  const future=await questions.findOneByOrFail({subject:'Future'});
  const dto={subjectEn:'Future',questionTextEn:'2+2',correctAnswerEn:'4',subjectFr:'Future',questionTextFr:'2+2',correctAnswerFr:'4',subjectHt:'Future',questionTextHt:'2+2',correctAnswerHt:'4',pointValue:75};
  await service.updateQuestion(future.id,dto);
