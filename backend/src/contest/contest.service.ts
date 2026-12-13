@@ -214,6 +214,41 @@ export class ContestService {
     };
   }
 
+  async listWeekly() {
+    return this.settingsRepo.manager.find(WeeklyQuestionnaire, { order: { week: 'DESC' } });
+  }
+
+  async publicWeekly() {
+    return this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, { week: weekDate(new Date()), published: true });
+  }
+
+  async saveWeekly(week: string, body: unknown) {
+    const date = new Date(week + 'T12:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== week || date.getUTCDay() !== 0 || week < weekDate(new Date())) throw new BadRequestException('Choose a current or future Sunday.');
+    const b = body as Partial<WeeklyQuestionnaire>;
+    const valid = (v: unknown) => typeof v === 'string' && v.trim().length > 0 && v.length <= 2000;
+    if (!b || !b.category || !['en','fr','ht'].every(k => valid(b.category?.[k as 'en'|'fr'|'ht'])) || !Array.isArray(b.questions) || b.questions.length > 200 || typeof b.published !== 'boolean') throw new BadRequestException('Invalid questionnaire.');
+    if (b.published && b.questions.length < 7) throw new BadRequestException('At least seven questions required.');
+    if (!b.questions.every(q => q && ['id','en','fr','ht','answer'].every(k => valid(q[k as keyof typeof q]))) || new Set(b.questions.map(q => q.id)).size !== b.questions.length) throw new BadRequestException('Invalid or duplicate questions.');
+    const points = b.points ?? {};
+    if (typeof points !== 'object' || Array.isArray(points) || Object.entries(points).some(([k,v]) => !/^[0-6]$/.test(k) || !Number.isInteger(v) || v < 1 || v > 2146483647)) throw new BadRequestException('Invalid daily points.');
+    return this.settingsRepo.manager.transaction(async manager => {
+      await this.getSettings(manager);
+      await manager.findOneOrFail(ContestSettings, { where: { id: 1 }, lock: { mode: 'pessimistic_write' } });
+      const old = await manager.findOneBy(WeeklyQuestionnaire, { week });
+      if (old?.published && week === weekDate(new Date())) {
+        if (!b.published || JSON.stringify(old.questions) !== JSON.stringify(b.questions) || JSON.stringify(old.category) !== JSON.stringify(b.category)) throw new ConflictException('Published current week content is locked.');
+        const p = newYorkParts(new Date());
+        const day = new Date(Date.UTC(p.year,p.month-1,p.day)).getUTCDay();
+        for (let i=0;i<=day;i++) {
+          if (i===day && new Date() < noonNewYork(p.year,p.month,p.day)) continue;
+          if ((old.points[String(i)] ?? 10) !== (points[String(i)] ?? 10)) throw new ConflictException('Past points are locked.');
+        }
+      }
+      return manager.save(WeeklyQuestionnaire, { week, category: b.category!, questions: b.questions!, points, published: b.published! });
+    });
+  }
+
   async getUpcomingQuestion() {
     const question = await this.questionsRepo.createQueryBuilder('q').where('q.scheduled_at > :now', { now: new Date() }).orderBy('q.scheduled_at', 'ASC').addOrderBy('q.created_at', 'ASC').getOne();
     return question ? { scheduledAt: question.scheduledAt, pointValue: question.pointValue } : null;
