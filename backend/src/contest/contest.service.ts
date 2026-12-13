@@ -231,11 +231,6 @@ export class ContestService {
     if (b.published && b.questions.length < 7) throw new BadRequestException('At least seven questions required.');
     if (!b.questions.every(q => q && ['id','en','fr','ht','answer'].every(k => valid(q[k as keyof typeof q]))) || new Set(b.questions.map(q => q.id)).size !== b.questions.length) throw new BadRequestException('Invalid or duplicate questions.');
     const points = b.points ?? {};
-    if (b.published && (await this.questionsRepo.createQueryBuilder('q')
-      .where('q.study_week IS NULL AND q.scheduled_at >= :start AND q.scheduled_at < :end', {
-        start: noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate()),
-        end: noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate()+7),
-      }).getCount()) > 0) throw new ConflictException('Manual queue already occupies this week; reschedule manual questions before publishing.');
     if (typeof points !== 'object' || Array.isArray(points) || Object.entries(points).some(([k,v]) => !/^[0-6]$/.test(k) || !Number.isInteger(v) || v < 1 || v > 2146483647)) throw new BadRequestException('Invalid daily points.');
     return this.settingsRepo.manager.transaction(async manager => {
       await this.getSettings(manager);
@@ -250,6 +245,41 @@ export class ContestService {
         for (let i=0;i<=day;i++) {
           if (i===day && new Date() < noonNewYork(p.year,p.month,p.day)) continue;
           if ((old.points[String(i)] ?? 10) !== (points[String(i)] ?? 10)) throw new ConflictException('Past points are locked.');
+        }
+      }
+      if (b.published && !old?.published) {
+        // Preserve, rather than delete, manual questions already queued for
+        // the seven days claimed by this weekly questionnaire. Shift only
+        // not-yet-published manual questions to subsequent unoccupied noons.
+        const first = noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate());
+        const afterWeek = noonNewYork(date.getUTCFullYear(), date.getUTCMonth()+1, date.getUTCDate()+7);
+        const queue = manager.getRepository(DailyQuestion);
+        const displaced = await queue.createQueryBuilder('q')
+          .where('q.study_week IS NULL AND q.scheduled_at >= :first AND q.scheduled_at < :last', {
+            first, last: afterWeek,
+          }).orderBy('q.scheduled_at', 'ASC').getMany();
+        if (displaced.some(q => !q.scheduledAt || q.scheduledAt <= new Date() || !!q.winnerContestantId)) {
+          throw new ConflictException('A manual question is already published during this week; choose a future week.');
+        }
+        if (displaced.length) {
+          const existingSlots = await queue.find({ select: { scheduledAt: true, createdAt: true } });
+          const occupied = new Set(existingSlots.map(q => {
+            const p = newYorkParts(q.scheduledAt ?? q.createdAt);
+            return noonNewYork(p.year,p.month,p.day).getTime();
+          }));
+          const publishedWeeks = await manager.find(WeeklyQuestionnaire, {where: {published: true}});
+          const reservedWeeks = new Set([...publishedWeeks.map(w => w.week), week]);
+          let candidate = afterWeek;
+          for (const item of displaced) {
+            while (occupied.has(candidate.getTime()) || reservedWeeks.has(weekDate(candidate))) {
+              const p = newYorkParts(candidate);
+              candidate = noonNewYork(p.year,p.month,p.day+1);
+            }
+            await queue.update(item.id, { scheduledAt: candidate });
+            occupied.add(candidate.getTime());
+            const p = newYorkParts(candidate);
+            candidate = noonNewYork(p.year,p.month,p.day+1);
+          }
         }
       }
       return manager.save(WeeklyQuestionnaire, { week, category: b.category!, questions: b.questions!, points, published: b.published! });
