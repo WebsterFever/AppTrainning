@@ -39,7 +39,7 @@ export default function ClassCard({ item }: { item: ClassItem; reverse?: boolean
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
-        <h3 className="line-clamp-2 min-h-[3.25rem] font-display text-lg font-bold leading-snug text-ink transition-colors group-hover:text-amber sm:text-xl">
+        <h3 className="break-words font-display text-lg font-bold leading-snug text-ink transition-colors group-hover:text-amber sm:text-xl">
           {item.title}
         </h3>
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/65">
