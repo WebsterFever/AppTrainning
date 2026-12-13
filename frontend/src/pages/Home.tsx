@@ -490,15 +490,16 @@ export default function Home() {
                 />
 
                 <CompetitionSection />
-                <div className="relative mt-6" id="weekly-questionnaire"><WeeklyStudy /></div>
+                <div className="relative mt-6 lg:hidden" id="weekly-questionnaire"><WeeklyStudy /></div>
               </div>
 
               <div className="border-t border-line bg-chalk/45 p-4 sm:p-6 lg:border-l lg:border-t-0">
                 <div className="flex h-full flex-col gap-4">
                   {!isLoading && <StatsDisplay stats={stats} />}
-                  <div className="min-h-0 flex-1 [&>div]:h-full [&>section]:h-full">
+                  <div className="min-h-0">
                     <WinnerOfMonth />
                   </div>
+                  <div className="hidden lg:block"><WeeklyStudy /></div>
                 </div>
               </div>
             </div>
