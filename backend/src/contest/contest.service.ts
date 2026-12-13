@@ -295,11 +295,11 @@ export class ContestService {
     const study = await this.settingsRepo.manager.findOneBy(WeeklyQuestionnaire, { week, published: true });
     const day = newYorkParts(slot);
     const dayIndex = new Date(Date.UTC(day.year, day.month - 1, day.day)).getUTCDay();
-    if (study) return { scheduledAt: slot, pointValue: study.points[String(dayIndex)] ?? 10 };
+    if (study) return { scheduledAt: slot, pointValue: study.points[String(dayIndex)] ?? 10, weekly: true };
     const question = await this.questionsRepo.createQueryBuilder('q')
       .where('q.scheduled_at > :now', { now })
       .orderBy('q.scheduled_at', 'ASC').addOrderBy('q.created_at', 'ASC').getOne();
-    return question ? { scheduledAt: question.scheduledAt, pointValue: question.pointValue } : null;
+    return question ? { scheduledAt: question.scheduledAt, pointValue: question.pointValue, weekly: false } : null;
   }
 
   private validatePointValue(value: number): number {
